@@ -349,3 +349,54 @@ def test_corrupt_cache_file_returns_none(tmp_path):
     d.mkdir(parents=True)
     (d / "0000320193__2026-07-08.json").write_text("{not json", encoding="utf-8")
     assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) is None
+
+
+# --- dual-class via sibling tickers ----------------------------------------
+# The frames-based `is_multi_class_shares` signal almost never fires (the SEC
+# frames API returns one fact per entity), and companyfacts strips the
+# ClassOfStockAxis dimension entirely. Two listed tickers sharing one CIK is
+# the signal that actually works.
+
+def test_sibling_tickers_flag_dual_class():
+    r = I.check_multi_class({"ticker": "GOOGL"}, sibling_tickers=["GOOGL", "GOOG"])
+    assert "dual_class_mcap" in r.flags
+    assert "GOOG" in r.notes[0]
+
+
+def test_the_row_itself_is_not_counted_as_its_own_sibling():
+    r = I.check_multi_class({"ticker": "AAPL"}, sibling_tickers=["AAPL"])
+    assert r.clean
+
+
+def test_sibling_matching_is_case_insensitive():
+    r = I.check_multi_class({"ticker": "len"}, sibling_tickers=["LEN", "LEN-B"])
+    assert "dual_class_mcap" in r.flags
+    assert "LEN-B" in r.notes[0]
+    assert "LEN," not in r.notes[0]  # own ticker excluded from the note
+
+
+def test_no_siblings_falls_back_to_frames_signal():
+    assert I.check_multi_class({"ticker": "X", "is_multi_class_shares": "True"}).flags == [
+        "dual_class_mcap"]
+    assert I.check_multi_class({"ticker": "X", "is_multi_class_shares": "False"}).clean
+
+
+def test_both_signals_produce_a_single_flag():
+    """Two reasons, one flag — the reader shouldn't see a duplicate."""
+    r = I.check_multi_class(
+        {"ticker": "GOOGL", "is_multi_class_shares": "True"},
+        sibling_tickers=["GOOGL", "GOOG"],
+    )
+    assert r.flags == ["dual_class_mcap"]
+    assert len(r.notes) == 2
+
+
+def test_empty_and_none_siblings_are_safe():
+    assert I.check_multi_class({"ticker": "X"}, sibling_tickers=[]).clean
+    assert I.check_multi_class({"ticker": "X"}, sibling_tickers=None).clean
+    assert I.check_multi_class(None, sibling_tickers=None).clean
+
+
+def test_evaluate_passes_siblings_through():
+    r = I.evaluate(universe_row={"ticker": "FOXA"}, sibling_tickers=["FOXA", "FOX"])
+    assert "dual_class_mcap" in r.flags

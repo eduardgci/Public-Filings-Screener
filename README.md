@@ -260,6 +260,7 @@ Monthly is a reasonable rhythm.
 | Everything runs but you get **0 survivors** | You most likely left `--live` off the `metrics.build` command. It won't download anything without it. |
 | `EDGAR_USER_AGENT` error | Step 5 didn't take. Re-run it, and check the quote marks copied over correctly. |
 | It seems frozen | It probably isn't. The first two steps take hours and can go quiet for stretches. Leave it. |
+| The run got interrupted (closed laptop, lost wifi, Ctrl-C) | You don't have to start over. Re-run the same command with `--resume` added: `python3 -m src.metrics.build --live --resume`. It picks up from where it stopped. |
 
 ### Command reference
 
@@ -284,7 +285,13 @@ python3 -m src.report.top10_summary         # top-N xlsx (offline)
 - `src.metrics.build` — stitches TTM fundamentals with full provenance and
   computes every configured metric. Writes `data/processed/metrics.csv`,
   `output/dq/<TICKER>.md`, `output/metrics_run_summary.txt`. Flags:
-  `--tickers FIZZ,SMPL`, `--limit N`, `--config <path>`.
+  `--tickers FIZZ,SMPL`, `--limit N`, `--config <path>`, `--resume`.
+
+  Rows are flushed to `metrics.csv` as they are computed, so an interrupted
+  run leaves a usable partial file. `--resume` skips names already in that
+  file and appends the rest — worth knowing for a multi-hour live run,
+  particularly one that crosses midnight UTC (after which the fetch cache
+  key rolls over and un-resumed work would re-download).
 - `src.screen.run` — gates + composite over the frozen `metrics.csv`, no
   network. Writes `data/processed/screen_results.csv`,
   `output/funnel_<date>.md`, `output/sensitivity_<date>.md`.
@@ -352,7 +359,7 @@ problem and records them per name in `screen_results.csv`
 | `implausible_pe` | Positive P/E under 3x — usually a one-time gain or a bad stitch, not a bargain |
 | `tax_benefit_earnings` | Net income exceeds pretax income, so earnings are tax-driven |
 | `negative_equity` | Negative book equity; ROIC's denominator is unreliable |
-| `dual_class_mcap` | Multiple listed share classes, so market cap depends on summing them correctly. **Under-reports** — see `LIMITATIONS.md` |
+| `dual_class_mcap` | The issuer has more than one listed share class (e.g. GOOG/GOOGL), so market cap — and every multiple built on it — depends on combining them correctly |
 | `thin_revenue` | TTM revenue at or near zero — possibly a non-operating instrument |
 | `pending_ma` | A merger proxy (DEFM14A/PREM14A) filed in the last 400 days; price may be pinned to a deal |
 | `proxy_data_present` | Payload contained non-statement XBRL (filtered out, but worth verifying) |
@@ -368,13 +375,100 @@ carry us-gaap-tagged figures that are *not* financial-statement values —
 one of which could otherwise be stitched into TTM net income and fabricate
 an absurd P/E.
 
-### Config
+### Changing what gets screened
 
-`config/thresholds.yaml` encodes the default thresholds, each with its
-rationale written as an inline comment. Every pipeline run copies this
-file next to its output so results stay traceable to the exact dials
-used. Thresholds are never chosen or modified by automated tooling — edit
-the file yourself to change what counts as a survivor.
+Everything the screener decides is controlled by one file:
+**`config/thresholds.yaml`**. You can open it in any text editor — it's
+plain text with the reasoning for each setting written next to it.
+
+**You do not need to touch any code.** Change a number in that file, re-run
+the last two commands, and you get a different screen.
+
+After editing, you only need:
+
+```bash
+python3 -m src.screen.run
+python3 -m src.report.top10_summary
+```
+
+Those two are fast and work offline, because they re-use the filings you
+already downloaded. You only need to re-run the slow steps when you want
+*fresher data*, not when you want *different filters*.
+
+#### Common changes
+
+**Screen bigger companies.** The default looks at $100M–$500M. For mid-caps
+($2B–$10B), find the `market_cap` block and change:
+
+```yaml
+market_cap:
+  floor_usd: 2.0e+9      # $2 billion
+  ceiling_usd: 1.0e+10   # $10 billion
+```
+
+`1.0e+9` means one billion. Keep the `e+` format — it's how the file
+expresses large numbers, and removing it will break the run. *(This is the
+one change that also needs the slow steps re-run, since company size
+determines who's in the universe at all.)*
+
+**Accept lower margins.** The default only keeps companies with gross
+margins above 25%, which rules out most retailers and distributors. To
+allow 15%:
+
+```yaml
+gross_margin:
+  min: 0.15    # 0.15 = 15%
+```
+
+**Allow more expensive companies.** The default rejects anything over 25x
+earnings. To raise that to 40x:
+
+```yaml
+valuation:
+  pe_max: 40
+```
+
+**Require less cash-flow history.** The default wants positive free cash
+flow in the majority of the last 3 years. To only check the last year, set
+`lookback_years: 1`. To be stricter, set it to `5`.
+
+**Get more than 10 results.** That's not in the config — it's a flag on the
+last command:
+
+```bash
+python3 -m src.report.top10_summary --top-n 25
+```
+
+#### A word of caution
+
+These filters aren't neutral. Loosening one doesn't reveal hidden
+opportunities — it changes what you're asking for, and the answer changes
+accordingly.
+
+The specific trap: if you keep adjusting settings until the results look
+appealing, you've stopped screening and started fitting the filter to a
+conclusion. The tool can't tell the difference, so nothing will warn you.
+
+Every run copies your config next to its output
+(`output/*_config_snapshot.yaml`), so you can always see exactly which
+settings produced which list. Decide what you want the filters to mean
+*before* you look at who passes.
+
+### Config reference
+
+`config/thresholds.yaml` holds every dial, each with its rationale as an
+inline comment. Every pipeline run copies the file next to its output so
+results stay traceable to the exact dials used. Thresholds are never chosen
+or modified by automated tooling — edit the file yourself to change what
+counts as a survivor.
+
+To keep several setups side by side, copy the file and pass it explicitly:
+
+```bash
+cp config/thresholds.yaml config/midcap.yaml
+# edit config/midcap.yaml
+python3 -m src.screen.run --config config/midcap.yaml
+```
 
 ## Limitations
 

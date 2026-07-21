@@ -121,12 +121,14 @@ one call per issuer. Policy:
 - A CIK missing from that frame falls back exactly one quarter.
 - A CIK still missing from both is recorded with `shares=None`, surfaced
   as a data-quality note, never guessed.
-- **Dual-/multi-class issuers**: cover-page shares facts are tagged per
-  share class, so the frames API can return more than one fact for the
-  same CIK. All classes' share counts are summed per CIK, and the row is
-  flagged `is_multi_class_shares=True` in `universe.csv` — a data-quality
-  note lists which surviving rows are multi-class so the sum isn't
-  mistaken for a single-class fact.
+- **Dual-/multi-class issuers**: where the frames response does carry more
+  than one fact for a CIK, the share counts are summed and the row is
+  flagged `is_multi_class_shares=True` in `universe.csv`. In practice this
+  is rare — the frames endpoint returns a single fact per entity on
+  essentially every issuer — so **do not rely on this flag to identify
+  dual-class companies**. The screen stage detects them instead from
+  multiple listed tickers sharing one CIK (see "Integrity flags" below and
+  LIMITATIONS.md).
 - The frame actually used (e.g. `CY2026Q1I` vs. a fallback quarter) is
   recorded per row in `universe.csv`'s `shares_frame_used` column.
 
@@ -591,7 +593,12 @@ Detection rules, all applied to already-computed values:
 - `thin_revenue` — TTM revenue at or below $1M while core inputs still
   resolve: the shape of a contingent-value right or similar non-operating
   instrument rather than an operating company.
-- `dual_class_mcap` — `is_multi_class_shares` set on the universe row.
+- `dual_class_mcap` — two or more listed tickers share the issuer's CIK in
+  the assembled universe (the reliable signal), or `is_multi_class_shares`
+  is set on the universe row (the frames-based signal, which rarely fires).
+  Note that `companyfacts` cannot resolve share classes: the API strips the
+  `ClassOfStockAxis` dimension, so repeated same-date facts there are
+  restatements across filings rather than separate classes.
 - `pending_ma` — S-4, S-4/A, DEFM14A or PREM14A present in the issuer's
   recent EDGAR form history, read from the frozen submissions cache (this
   stage stays offline).

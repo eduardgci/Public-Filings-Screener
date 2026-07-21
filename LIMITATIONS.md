@@ -160,19 +160,30 @@ flagged**, per name, in `screen_results.csv`'s `integrity_flags` /
 | Proxy-statement data pollution | A DEF 14A pay-versus-performance XBRL fact leaks into the TTM net-income stitch, fabricating an unrealistically low P/E | **Fixed.** Fact extraction is restricted to 10-K/10-Q and amendments (`src/fundamentals/ttm.py`), so non-statement XBRL can no longer enter a metric. Payloads that contained such facts still raise `proxy_data_present` as an advisory |
 | Tax-line P/E manufacture | A one-time tax benefit or valuation-allowance release creates an illusory single-digit P/E | Flagged `tax_benefit_earnings` when TTM net income exceeds pretax income |
 | Implausible ratios | An impossible gross margin or a near-zero P/E indicates a broken input rather than a cheap company | Flagged `implausible_gm` / `implausible_pe` |
-| Dual-class market-cap error | Market cap depends on summing every listed share class; getting it wrong understates cap and overstates cheapness | Flag `dual_class_mcap` is wired, but **its upstream signal rarely fires** — see the note below |
+| Dual-class market-cap error | Market cap depends on combining every listed share class; getting it wrong understates cap and overstates cheapness | Flagged `dual_class_mcap` when two or more listed tickers share the issuer's CIK |
 | Non-operating instrument scored as an operating company | A contingent-value right or similar security with no real revenue passes gates on garbage inputs | Flagged `thin_revenue` when TTM revenue is at or near zero |
 | Pending M&A | A name under a signed cash-merger agreement trades at deal price; the "discount" is deal risk, not mispricing | Flagged `pending_ma` when a **merger proxy** (DEFM14A/PREM14A/DEFM14C/PREM14C) was filed in the last 400 days |
 
-**Known weakness — `dual_class_mcap` under-reports.** The flag reads
-`is_multi_class_shares` from `universe.csv`, which is set when the SEC XBRL
-frames endpoint returns more than one cover-page shares fact for a CIK. In
-practice that endpoint returns a single fact per entity, so on a full run
-this flag fires on essentially nothing even though genuine dual-class
-issuers are certainly present in the universe. Detecting them reliably
-would require per-issuer `companyfacts` inspection of each share class
-rather than the batch frames call. Treat the *absence* of this flag as
-carrying no information at all.
+**How `dual_class_mcap` is detected — and what it still misses.** The flag
+fires when two or more tickers in the assembled universe share one CIK
+(GOOG/GOOGL, LEN/LEN-B). That comes from SEC's own ticker-to-CIK map, which
+the pipeline already downloads, and it is the only reliable signal
+available.
+
+Two approaches that do *not* work, documented so nobody re-attempts them:
+the XBRL **frames** endpoint returns a single cover-page shares fact per
+entity, so counting facts there almost never detects a second class; and
+**`companyfacts`** strips the dimensional (`ClassOfStockAxis`) breakdown
+entirely, so multiple same-date facts in that payload are restatements
+across filings, not share classes. Resolving classes from XBRL directly
+would require parsing raw instance documents, which this pipeline does not
+do.
+
+What the ticker-based signal misses: a company whose second class is
+**unlisted** (privately held super-voting stock is common) has only one
+ticker, so nothing fires — yet its market cap may still be understated if
+the unlisted class is excluded from the share count. Absence of this flag
+is weak evidence, not proof of a single-class issuer.
 
 **`pending_ma` is target-side only.** It looks for merger *proxies* —
 the company asking its own shareholders to approve a merger. S-4 is

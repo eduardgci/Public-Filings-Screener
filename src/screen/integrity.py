@@ -185,13 +185,52 @@ def check_bundle(bundle) -> IntegrityResult:
     return r
 
 
-def check_multi_class(universe_row: Optional[dict]) -> IntegrityResult:
-    """Dual-/multi-class flag, read from the universe row the market cap
-    was built from (`is_multi_class_shares`, set in src/market/shares.py)."""
+def check_multi_class(
+    universe_row: Optional[dict],
+    sibling_tickers: Optional[list] = None,
+) -> IntegrityResult:
+    """Dual-/multi-class detection.
+
+    TWO independent signals, because the first one rarely fires:
+
+    1. `sibling_tickers` — other tickers sharing this row's CIK in the
+       universe. Two listed tickers on one CIK IS a dual-class company
+       (GOOG/GOOGL, LEN/LEN-B). This is the signal that actually works: it
+       comes from SEC's own ticker-to-CIK map, which the pipeline already
+       downloads.
+
+    2. `is_multi_class_shares` on the universe row, set when the XBRL
+       frames endpoint returned more than one cover-page shares fact for
+       the CIK. Kept because it costs nothing, but note that the frames
+       API returns one fact per entity in practice, so this almost never
+       fires. Its absence means nothing.
+
+    Why it matters: market cap is shares x price. With multiple listed
+    classes, the price of one class and the share count of another (or of
+    all classes combined) silently produce a wrong market cap — and every
+    valuation multiple built on it inherits the error.
+
+    Note that `companyfacts` cannot resolve this: the API strips the
+    dimensional (`ClassOfStockAxis`) breakdown, so per-class cover-page
+    facts are not present. Multiple same-date facts there are restatements
+    across filings, not share classes. Reading classes out of XBRL directly
+    would require parsing raw instance documents.
+    """
     r = IntegrityResult()
-    if not universe_row:
+    if not universe_row and not sibling_tickers:
         return r
-    raw = str(universe_row.get("is_multi_class_shares", "")).strip().lower()
+
+    if sibling_tickers:
+        others = sorted({str(t).upper() for t in sibling_tickers if t})
+        this = str((universe_row or {}).get("ticker", "")).upper()
+        others = [t for t in others if t and t != this]
+        if others:
+            r.add(
+                "dual_class_mcap",
+                f"other listed class(es) on the same CIK: {', '.join(others)}",
+            )
+
+    raw = str((universe_row or {}).get("is_multi_class_shares", "")).strip().lower()
     if raw in {"true", "1", "yes"}:
         r.add(
             "dual_class_mcap",
@@ -258,6 +297,7 @@ def evaluate(
     non_statement_forms: Optional[dict] = None,
     recent_filing_dates: Optional[list] = None,
     as_of=None,
+    sibling_tickers: Optional[list] = None,
 ) -> IntegrityResult:
     """Run every check for one name and merge the results.
 
@@ -274,7 +314,7 @@ def evaluate(
     for part in (
         check_metrics(metric_set),
         check_bundle(bundle),
-        check_multi_class(universe_row),
+        check_multi_class(universe_row, sibling_tickers),
         check_merger_history(recent_forms, recent_filing_dates, as_of),
     ):
         for f in part.flags:

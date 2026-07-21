@@ -82,6 +82,7 @@ def build_results_rows(screen_inputs, thresholds) -> tuple[list[dict], list, lis
             metric_set=si.metric_set,
             bundle=si.bundle,
             universe_row=si.universe_row,
+            sibling_tickers=si.sibling_tickers,
             recent_forms=si.recent_forms,
             recent_filing_dates=si.recent_filing_dates,
             non_statement_forms=si.non_statement_forms,

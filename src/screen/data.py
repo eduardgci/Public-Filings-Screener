@@ -80,6 +80,7 @@ class ScreenInput:
     universe_row: Optional[dict] = None
     recent_forms: Optional[list] = None
     recent_filing_dates: Optional[list] = None
+    sibling_tickers: Optional[list] = None
     non_statement_forms: Optional[dict] = None
 
 
@@ -107,7 +108,16 @@ def build_screen_inputs(
     that case (see src/metrics/build.py)."""
     floor, ceiling = _band(thresholds)
     price_store = load_price_store(cache_dir)
-    universe_rows = {r["ticker"].upper(): r for r in load_universe(universe_path, only_survivors=True)}
+    _universe_list = load_universe(universe_path, only_survivors=True)
+    universe_rows = {r["ticker"].upper(): r for r in _universe_list}
+    # CIK -> every listed ticker that survived universe assembly. More than
+    # one means the issuer has multiple listed share classes, which is the
+    # only reliable dual-class signal available (see
+    # src/screen/integrity.py::check_multi_class). Built once here rather
+    # than per row.
+    tickers_by_cik: dict[str, list] = {}
+    for _r in _universe_list:
+        tickers_by_cik.setdefault(str(_r.get("cik", "")).strip(), []).append(_r.get("ticker"))
 
     out: list[ScreenInput] = []
     for row in metrics_rows:
@@ -145,6 +155,7 @@ def build_screen_inputs(
             core_missing=list(ms.core_missing), market_cap=mcap,
             bundle=bundle, metric_set=ms,
             universe_row=urow or None,
+            sibling_tickers=tickers_by_cik.get(str(cik).strip()),
             recent_forms=load_cached_recent_forms(cik, cache_dir=cache_dir),
             recent_filing_dates=load_cached_recent_filing_dates(cik, cache_dir=cache_dir),
             non_statement_forms=count_non_statement_facts(cf, "NetIncomeLoss"),

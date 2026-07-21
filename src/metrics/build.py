@@ -104,6 +104,44 @@ def csv_fieldnames() -> list[str]:
     return base
 
 
+def _summarize(rows: list[dict]) -> dict:
+    """Derive run counts from the finished rows.
+
+    Deliberately computed from the output rather than tallied during the
+    loop: with --resume the loop only sees part of the file, so a counter
+    would under-report. Reading the rows back gives the same numbers whether
+    the run happened in one pass or five.
+
+    Rows may come from a CSV (all values strings) or straight from
+    `build_row` (native types), so booleans are compared loosely.
+    """
+    def truthy(v) -> bool:
+        return str(v).strip().lower() == "true" if not isinstance(v, bool) else v
+
+    stats = {"evaluated": 0, "rescue_admitted": 0, "rescue_not_admitted": 0,
+             "no_companyfacts": 0, "core_ok": 0, "core_missing": 0, "total": len(rows)}
+    for r in rows:
+        reason = str(r.get("reason", "") or "")
+        if reason.startswith("companyfacts not available"):
+            stats["no_companyfacts"] += 1
+            continue
+        if str(r.get("tier", "")).strip() == "rescue":
+            # `rescue_market_cap` prefixes the admitted case with "rescued:"
+            # and every rejection with "rescue failed:" / "rescue computed
+            # ... not admitted". Match the admitted prefix specifically
+            # rather than searching for the word "admitted", which appears
+            # in the rejection text too.
+            status = str(r.get("rescue_status", "") or "").strip().lower()
+            if status.startswith("rescued:"):
+                stats["rescue_admitted"] += 1
+            else:
+                stats["rescue_not_admitted"] += 1
+        else:
+            stats["evaluated"] += 1
+        stats["core_ok" if truthy(r.get("core_ok")) else "core_missing"] += 1
+    return stats
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build metrics.csv + per-name DQ reports.")
     ap.add_argument("--universe", default="data/processed/universe.csv")
@@ -116,6 +154,9 @@ def main(argv=None):
     ap.add_argument("--tickers", default=None, help="restrict to comma-separated tickers")
     ap.add_argument("--live", action="store_true",
                     help="fetch missing companyfacts via EDGAR (unrestricted network only)")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip names already present in --out-csv and append the rest "
+                         "(for continuing an interrupted run)")
     args = ap.parse_args(argv)
 
     thresholds = load_thresholds(args.config)
@@ -137,17 +178,47 @@ def main(argv=None):
     Path(args.dq_dir).mkdir(parents=True, exist_ok=True)
     Path(args.out_csv).parent.mkdir(parents=True, exist_ok=True)
 
-    out_rows = []
-    stats = {"evaluated": 0, "rescue_admitted": 0, "rescue_not_admitted": 0,
-             "no_companyfacts": 0, "core_ok": 0, "core_missing": 0, "total": 0}
+    # --- resume support ----------------------------------------------------
+    # A full live run takes hours, and anything can end it early: a closed
+    # laptop, a dropped connection, an accidental Ctrl-C. Rows are therefore
+    # written and flushed as they are computed rather than held in memory
+    # until the end, and --resume picks up from whatever is already on disk.
+    #
+    # Note this is separate from the companyfacts cache, which already makes
+    # re-fetching cheap WITHIN a UTC day. Resume additionally preserves the
+    # computation, and is what saves a run that spans midnight (after which
+    # the cache key rolls over and everything would otherwise re-download).
+    out_rows: list[dict] = []
+    done_tickers: set[str] = set()
+    resuming = bool(args.resume) and Path(args.out_csv).exists()
+    if resuming:
+        with open(args.out_csv, newline="", encoding="utf-8") as f:
+            for prior in csv.DictReader(f):
+                out_rows.append(prior)
+                done_tickers.add(str(prior.get("ticker", "")).upper())
+        rows = [r for r in rows if r["ticker"].upper() not in done_tickers]
+        print(f"resume: {len(done_tickers)} name(s) already done, {len(rows)} to go")
+    elif args.resume:
+        print(f"resume: no existing {args.out_csv}; starting fresh")
+
+    csv_file = open(args.out_csv, "a" if resuming else "w", newline="", encoding="utf-8")
+    writer = csv.DictWriter(csv_file, fieldnames=csv_fieldnames())
+    if not resuming:
+        writer.writeheader()
+        csv_file.flush()
+
+    def emit(row: dict) -> None:
+        """Record a finished row and put it on disk immediately, so an
+        interrupted run loses at most the name in flight."""
+        out_rows.append(row)
+        writer.writerow({k: row.get(k, "") for k in csv_fieldnames()})
+        csv_file.flush()
 
     for r in rows:
-        stats["total"] += 1
         ticker, cik = r["ticker"], r["cik"]
         cf = load_companyfacts(cik, cache_dir=args.cache_dir, client=client)
         if cf is None:
-            stats["no_companyfacts"] += 1
-            out_rows.append({
+            emit({
                 "ticker": ticker, "cik": cik,
                 "tier": "evaluated" if r.get("market_cap") else "rescue",
                 "rescue_status": "", "core_ok": False, "core_missing": "",
@@ -172,30 +243,23 @@ def main(argv=None):
             shares_source = "dei_companyfacts"
             if not admitted:
                 mcap = None  # do not feed an out-of-band / uncomputable cap to EV metrics
-            if admitted:
-                stats["rescue_admitted"] += 1
-            else:
-                stats["rescue_not_admitted"] += 1
-        else:
-            stats["evaluated"] += 1
 
         m = MarketInput(ticker=ticker, cik=cik, tier=tier, market_cap=mcap,
                         price=px.get("close"), price_as_of=px.get("as_of"),
                         price_source=px.get("source"), is_multi_class=is_multi,
                         shares_source=shares_source)
         ms = compute_all(cf, m)
-        stats["core_ok" if ms.core_ok else "core_missing"] += 1
-
-        out_rows.append(build_row(ticker, cik, tier, ms, rescue_status))
+        emit(build_row(ticker, cik, tier, ms, rescue_status))
 
         dq = build_dq(ms)
         (Path(args.dq_dir) / f"{ticker}.md").write_text(render_markdown(dq), encoding="utf-8")
 
-    with open(args.out_csv, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=csv_fieldnames())
-        w.writeheader()
-        for row in out_rows:
-            w.writerow({k: row.get(k, "") for k in csv_fieldnames()})
+    csv_file.close()
+
+    # Stats are derived from the finished rows rather than counted during the
+    # loop, so a resumed run reports totals for the WHOLE file (including the
+    # part written by the earlier attempt), not just this invocation.
+    stats = _summarize(out_rows)
 
     summary = [
         "Metrics build run summary",

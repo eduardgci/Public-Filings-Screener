@@ -1,0 +1,25 @@
+version: 2
+
+# Dependencies here are pinned to exact versions (requirements.txt) so runs
+# stay reproducible. The tradeoff is that a pinned version never picks up a
+# security fix on its own — Dependabot closes that gap by opening a PR when
+# one lands, leaving the pin-and-review workflow intact.
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    labels:
+      - dependencies
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
+    labels:
+      - dependencies
