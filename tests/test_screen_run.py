@@ -1,6 +1,6 @@
 """End-to-end smoke test for src/screen/run.py's row-building + CSV/summary
 plumbing, against a tiny synthetic metrics.csv-shaped input (not the frozen
-1,112-row file -- that's exercised by the maintainer's real
+1,112-row file -- that's exercised by a real
 `python3 -m src.screen.run` DoD run, not by the offline test suite)."""
 
 from __future__ import annotations

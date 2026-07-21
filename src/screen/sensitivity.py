@@ -11,7 +11,7 @@ config itself specifies):
   - valuation.pe_max           (...dial_nudges.pe_max)
   - market_cap.floor_usd       (...dial_nudges.market_cap_floor_usd)
 
-CAP-BAND CAVEAT (judgment-call flag for the maintainer, not resolved here):
+CAP-BAND CAVEAT (judgment-call flag for whoever runs it, not resolved here):
 market_cap.floor_usd is a D1 UNIVERSE-membership dial, applied upstream in
 WP-2/WP-3 (a name below the floor never entered metrics.csv / never got a
 market_cap at all -- it was excluded before this stage or its rescue

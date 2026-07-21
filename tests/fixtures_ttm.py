@@ -5,7 +5,7 @@ numeric values here are hand-built to exercise stitching mechanics (quarter
 tiling, YTD differencing, fiscal-year changes, restatement preference,
 missing-quarter gaps, duplicate tags, D3 fallback, dei multi-class summing).
 They are NOT recorded SEC data and MUST NOT be cited for the 5-name
-reconciliation, which runs against live EDGAR on the maintainer's machine.
+reconciliation, which runs against live EDGAR on a machine with live network access.
 
 The builders emit payloads in the real `companyfacts` shape
 ({"cik", "entityName", "facts": {"us-gaap"|"dei": {concept: {"units": {...}}}}})

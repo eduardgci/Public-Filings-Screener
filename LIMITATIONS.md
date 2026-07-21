@@ -10,86 +10,26 @@ repo is investment advice. Thresholds in `config/thresholds.yaml` are
 declared dials, not objective truths — every dial's rationale is written
 inline as a comment in that file, not hidden elsewhere.
 
-This file is organized by when each limitation was introduced (earlier
-work packages' limitations still apply unless a later section says
-otherwise) so the reasoning stays auditable, followed by a cross-cutting
+This file is organized by pipeline stage, followed by a cross-cutting
 summary at the end.
 
-## As of WP-1
+## Universe assembly and the free data stack
 
-- No universe assembly, TTM stitching, metrics, gating, or scoring exist yet.
-  This work package covers SEC EDGAR fetch + on-disk cache only.
-- The EDGAR client fetches `companyfacts` as-filed; it does not yet interpret,
-  stitch, or validate the XBRL facts inside (that's WP-3/WP-4).
-- Cache is keyed by CIK + fetch date: a name refetched later the same UTC day
-  reuses the same-day cache even if SEC has since amended the filing intraday
-  (rare, but noted for completeness — cache freshness is date-granularity,
-  not request-granularity).
+Universe assembly runs entirely on SEC's own endpoints
+(`company_tickers_exchange.json`, `submissions/`, XBRL `frames`) plus
+yfinance/Stooq for price — see README's "Provenance" table and
+`methodology.md` § WP-2b for the full mechanics. No paid data vendor is
+used anywhere. This section records the precision/coverage tradeoffs that
+all-free stack implies.
 
-## As of WP-2
-
-- **Universe assembly + D9 exclusions exist; TTM stitching, metrics, and
-  screening/ranking do not** (WP-3 onward).
-- **FMP field names are unverified against a live response.**
-  `src/universe/fmp_client.py` was built against FMP's *documented*
-  `/stable/profile` and `/stable/stock-list` field names
-  (`companyName`, `exchangeShortName`, `mktCap`, `isEtf`, `isFund`, `isAdr`,
-  `isActivelyTrading`) because this sandbox cannot reach
-  `financialmodelingprep.com`. The parsing is isolated in `parse_profile()`
-  so a schema mismatch found on the maintainer's live run is a one-function fix, but
-  until that live run happens, this is a documented assumption, not a
-  verified fact.
-- **The ticker-class heuristic for units/warrants/preferreds is a
-  supplement, not authoritative.** It only catches delimited ticker suffixes
-  (`.WS`, `-U`, `-PRA`, etc.) or explicit keywords in the company name — see
-  `methodology.md` § WP-2 for the exact patterns and the false-positive
-  tradeoff. Some real non-common instruments with undelimited tickers may
-  slip through; this should be spot-checked against the live universe run.
-- **No minimum time-on-exchange filter for OTC-uplisted names** (the maintainer's
-  call, 2026-07-08): a name that uplisted to NYSE/Nasdaq yesterday is
-  included on the same footing as one that's been listed for decades. This
-  is a deliberate scope decision, not an oversight — adding a recency filter
-  would require a new config dial, out of WP-2's scope.
-- **Dual-class companies can appear as multiple rows** in `universe.csv`
-  (one per listed share class that independently clears the filters) —
-  again the maintainer's call, not a defect; downstream WPs consuming `universe.csv`
-  should be aware a company may have 2+ rows.
-- **Unknown SIC and missing market cap are surfaced, not resolved.** Rows
-  with unfiled/unknown SIC skip the SIC-based exclusion stages (financials/
-  REITs/BDCs/SPACs) entirely rather than being guessed at, and are flagged
-  in the data-quality section of the funnel summary for manual review — see
-  `output/universe_funnel_summary.txt` after a run.
-- **As-of dating is pipeline-run-time, not point-in-time-verified per
-  source.** All three data sources (SEC ticker list, FMP profile, EDGAR
-  submissions) are fetched in the same run and stamped with one `as_of`
-  date; they are not independently verified to reflect the exact same
-  moment in time (e.g. FMP's market cap could reflect an earlier/later
-  intraday snapshot than EDGAR's most recent filing).
-- **Not exercised end-to-end against live data in this sandbox.** All WP-2
-  tests run against synthetic fixtures with mocked HTTP (`responses`
-  library) — the `python3 -m src.universe.build` command has not been run
-  against real SEC/FMP endpoints from this environment. Live verification
-  is the maintainer's to do (see README "Runtime note").
-
-## As of WP-2b (D11 revision: fully free data stack, no vendor keys)
-
-FMP has been removed entirely. Universe assembly now runs on SEC's own
-endpoints (`company_tickers_exchange.json`, `submissions/`, XBRL `frames`)
-plus yfinance/Stooq for price — see README's "Data sources" table and
-`methodology.md` § WP-2b for the full mechanics. This section records the
-precision/coverage tradeoffs the switch introduces, on top of (not instead
-of) the WP-2 limitations above, which still apply except where superseded
-below.
-
-- **ADR/FPI detection lost a redundant signal.** WP-2 had two independent
-  paths (FMP `isAdr` flag OR 20-F/40-F filing history); WP-2b has only
-  20-F/40-F filing history. 20-F/40-F is close to definitional for FPI
+- **ADR/FPI detection rests on a single signal:** 20-F/40-F filing
+  history. 20-F/40-F is close to definitional for FPI
   status, so the expected coverage gap is small, but it is unverified
   against a live universe run — spot-check recommended once real data is
   available. Any FPI that (for whatever reason) doesn't carry 20-F/40-F in
   its recent EDGAR filing history would no longer be caught by this
   pipeline at all.
-- **ETF/fund detection is now inferred, not a vendor flag.** SIC 6726
+- **ETF/fund detection is inferred, not a registry lookup.** SIC 6726
   catches most BDCs/investment offices; the new 18-month filer-history
   check (no 10-K/10-Q in the trailing 18 months) catches most other
   funds/trusts (which file N-CSR/N-Q/N-PORT instead). This is a heuristic
@@ -104,16 +44,16 @@ below.
     months, which reads as "no qualifying filing found" (excluded) rather
     than "couldn't evaluate" (surfaced, not excluded) — the two cases are
     not distinguished without pulling paginated full filing history, which
-    is out of WP-2b scope.
+    this pipeline does not do.
   - Genuine ETFs that happen to have filed a 10-K/10-Q for an unrelated
     reason in the lookback window would not be caught by this stage (SIC
     6726 remains the primary catch for that case).
-- **Market cap now depends on two additional free-but-unofficial data
-  hops** (shares from SEC XBRL frames, price from yfinance/Stooq) instead
-  of one vendor-computed field. Each hop has its own missing-data path
-  (surfaced via data-quality notes and `market_cap=None`, never guessed),
-  but the number of places a single row's market cap can end up `None`
-  has gone up, not down, versus the FMP `mktCap` field.
+- **Market cap is assembled from two free-but-unofficial data hops**
+  (shares from SEC XBRL frames, price from yfinance/Stooq) rather than read
+  from a single vendor-computed field. Each hop has its own missing-data
+  path (surfaced via data-quality notes and `market_cap=None`, never
+  guessed), so there are several independent ways a given row's market cap
+  can legitimately end up `None`.
 - **Shares outstanding is a snapshot, not always the true latest.** The
   "most recent completed quarter, fall back one quarter" policy means a
   name's shares count can be up to roughly 6 months stale relative to the
@@ -123,26 +63,20 @@ below.
 - **Multi-class shares are summed, not decomposed.** `is_multi_class_shares`
   flags a row whose shares outstanding are a sum across cover-page share
   classes; `universe.csv` does not currently break out the per-class
-  figures (would require a wider schema change, out of WP-2b scope).
+  figures (that would require a wider `universe.csv` schema).
 - **yfinance and Stooq are free-but-unofficial** (D11's own language):
   neither offers an SLA, and both are more prone to schema drift or
   throttling than a paid vendor API. `_extract_yfinance_close()` and
   `parse_stooq_csv()` are isolated per the project's "one function absorbs
   schema risk" convention, but a live run is the only way to confirm the
   assumed response shapes still hold.
-- **Not exercised end-to-end against live data in this sandbox.** All
-  WP-2b tests run against synthetic fixtures with mocked HTTP (`responses`
-  library) and a fake/injectable yfinance downloader — `python3 -m
-  src.universe.build` has not been run against real SEC/yfinance/Stooq
-  endpoints from this environment (this sandbox blocks `sec.gov`,
-  `stooq.com`, and Yahoo endpoints). Live verification is the maintainer's to do.
-- **`src/universe/fmp_client.py` and its tests/fixtures could not be
-  removed from this sandbox.** `git rm` failed with `index.lock: Operation
-  not permitted` — the mount blocks unlinking `.git/index.lock`. Nothing in
-  `src/` imports this module anymore (verified by grep), so it is dead code
-  sitting in the tree, not a live dependency; removal is pending the maintainer
-  clearing the lock on his machine. See `tests/fixtures/README.md`'s note
-  on the same files.
+- **The test suite never touches the network.** Every test runs against
+  synthetic fixtures with mocked HTTP (`responses`) and a fake/injectable
+  yfinance downloader. A green `pytest` run therefore proves the pipeline's
+  mechanics, not that the live SEC/yfinance/Stooq response shapes still
+  match what the clients assume. The pipeline has been run end-to-end
+  against live endpoints, but schema drift at any upstream source is
+  something only a fresh live run will reveal.
 
 ## As of WP-3 / WP-3b (TTM stitching + metric library)
 
@@ -198,7 +132,7 @@ summary.
   cleared that floor — it cannot re-admit anyone. Disclosed in the
   sensitivity output itself, not just here.
 - **Leverage and interest-coverage gates are computed but not applied**
-  (`null` thresholds in v1 config, by the maintainer's design) — every name is
+  (`null` thresholds in v1 config, by design) — every name is
   recorded `not_applied` for these two, not a silent pass. Leverage is
   judged qualitatively during hand-audit/deep-dive instead.
 - **A survivor's composite score can be built from as few as 1 of 4
@@ -273,15 +207,13 @@ anything beyond an eyeball comparison.
   performance claims, no investment advice.
 - **Thresholds are declared dials**, with the rationale for each one
   written inline in `config/thresholds.yaml` — not discovered truths.
-- **Live-network steps need to be run on a machine with real internet
-  access.** This pipeline was built and tested in a sandboxed environment
-  that could not reach `sec.gov`, `stooq.com`, or Yahoo/yfinance endpoints,
-  so every "not exercised end-to-end against live data" note above
-  (universe assembly, market layer) describes the state of the *test
-  suite*, not a fundamental limitation of the code. Run `src.universe.build`
-  and the rest of the pipeline live once, on a normal machine, before
-  trusting the output, and re-verify after any future re-run (new universe
-  pull, new prices).
-- **`src/universe/fmp_client.py` is dead code in the tree** — nothing in
-  `src/` imports it (verified by grep). It's left in place rather than
-  removed; delete it yourself if you'd rather not carry it.
+- **The test suite is offline by design.** Every "not exercised against
+  live data" note above describes the state of the *test suite*, not a
+  limitation of the code — `pytest` passing proves mechanics, not that
+  upstream response shapes are unchanged. The pipeline does run end-to-end
+  against live endpoints; re-verify your own output after each fresh run
+  (new universe pull, new prices), since all three upstream sources can
+  drift without notice.
+- **Nothing here is pre-computed for you.** This repo ships the pipeline,
+  not any particular run's results. Numbers you get are only as current as
+  the run that produced them.

@@ -82,11 +82,11 @@ it — see `output/dq/<TICKER>.md` for the per-name data-quality report and
 
 ## How to reproduce
 
-Requires Python 3.11+.
+Requires Python 3.11 or newer (3.12 and 3.13 also work).
 
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv          # or python3.11 / python3.12 explicitly
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
 # edit .env: set EDGAR_USER_AGENT="Your Name your.email@example.com"
@@ -100,11 +100,15 @@ SEC's own public endpoints plus yfinance/Stooq, neither of which needs an
 account.
 
 Run the stages in order (each reads the previous stage's frozen output; no
-step re-fetches unless told to):
+step re-fetches unless told to). A full first run takes a while — the
+universe is rebuilt from scratch and the client self-throttles to 8
+requests/second to stay inside SEC's fair-access limits. To confirm your
+setup works before committing to that, run the metrics stage against a
+handful of names first: `python3 -m src.metrics.build --live --limit 25`.
 
 ```bash
-python3 -m src.universe.build              # SEC universe -> universe.csv (needs network)
-python3 -m src.metrics.build                # cache-first; add --live to fetch missing companyfacts
+python3 -m src.universe.build               # SEC universe -> universe.csv (needs network)
+python3 -m src.metrics.build --live         # fetch + stitch fundamentals (needs network; see note below)
 python3 -m src.screen.run                   # gates + funnel + composite + sensitivity (offline)
 python3 -m src.report.top10_summary         # top-N numbers table -> output/top10_numbers_<date>.xlsx (offline)
 ```
@@ -132,21 +136,40 @@ blank for hand-entry against the actual filing — never fills the value
 itself; useful for spot-checking the pipeline against a few real names):
 
 ```bash
-python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN,DEMO,CALM
+python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN,DEMO,CALM --live
 ```
 
-**Runtime note:** this repo was built and tested in a sandbox that cannot
-reach `sec.gov`, `stooq.com`, or Yahoo/yfinance endpoints — every command
-above other than `pytest` has only been exercised against mocked HTTP (the
-test suite), never a fresh live pull. `src.universe.build` in particular
-needs to be run on a machine with real network access to build a real
-universe. See `LIMITATIONS.md` for exactly which steps that affects.
+**Important — `--live` on a first run.** `src.metrics.build` is cache-first
+by design: it reads previously downloaded filings from `data/raw/` and will
+*not* hit the network unless you pass `--live`. On a fresh clone that cache
+is empty, so **your first `src.metrics.build` must include `--live`**:
+
+```bash
+python3 -m src.metrics.build --live
+```
+
+Without it the run completes "successfully" but resolves nothing (every
+name reports `companyfacts unavailable (cache miss)`), and every later
+stage yields zero survivors. Later runs can drop `--live` to re-use the
+cache. Expect the first live run to take a while — the pipeline
+self-throttles to 8 requests/second to respect SEC's fair-access limits.
+
+**Runtime note:** the full pipeline has been verified end-to-end from a
+fresh clone against live SEC/yfinance endpoints. The test suite itself runs
+fully offline against synthetic fixtures, so `pytest` passing confirms
+mechanics, not live data shapes — see `LIMITATIONS.md` for what that
+distinction does and doesn't guarantee.
 
 ### Tests
 
 ```bash
-pytest
+python3 -m pytest -q
 ```
+
+(Invoke via `python3 -m pytest` rather than a bare `pytest` — that
+guarantees the tests run against the interpreter your virtualenv installed
+the dependencies into, rather than whichever `pytest` happens to be first
+on your `PATH`.)
 
 Runs fully offline against synthetic fixtures (`tests/fixtures/`,
 `tests/fixtures_ttm.py` — hand-built to match documented response shapes,
@@ -182,6 +205,12 @@ See `LIMITATIONS.md` for the full list. Highlights:
 - **`revenue_growth_ttm_yoy` is quarter-tiling only** (no annual+ytd
   fallback) and will read undefined, not guessed, for recent IPOs or
   fiscal-year changes spanning the lookback window.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use it, fork it, change the thresholds, build
+something else on top of it. No attribution obligation beyond keeping the
+license notice.
 
 ## Disclaimer
 

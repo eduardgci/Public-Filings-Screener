@@ -5,7 +5,7 @@ metrics=null + a stated reason, never a guess. Everything ambiguous —
 missing tags, duplicate (same-accession conflicting) tags, TTM gaps,
 restatements applied, D3 gross-margin fallbacks, non-standard/stub periods,
 cross-tag conflicts, and undefined metrics — is surfaced here so the
-maintainer can see exactly what the pipeline could and could not resolve.
+reader can see exactly what the pipeline could and could not resolve.
 This module reports; it does not decide anything.
 """
 

@@ -1,12 +1,12 @@
-"""Reconciliation harness (methodology.md WP-3 item 5 — the maintainer's DoD).
+"""Reconciliation harness (methodology.md WP-3 item 5 — the reconciliation requirement).
 
     python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN,DEMO,CALM
 
 Prints each computed TTM figure WITH its provenance (us-gaap tag(s),
 accession number(s), period end, stitch method) next to a blank line for the
-maintainer to hand-enter the value read off the actual filing. This tool does
+reviewer to hand-enter the value read off the actual filing. This tool does
 NOT fetch the filing text and does NOT fill the "filed value" column — the
-reconciliation is the maintainer's manual step by design (the whole point of the DoD
+reconciliation is a manual step by design (the whole point of the check
 is a human eyeball on the numbers, not a self-graded check). Names with no
 cached companyfacts print a clear "fetch live" marker instead of fabricating
 anything.
@@ -153,7 +153,7 @@ def main(argv=None):
     tickers = [t.strip().upper() for t in args.tickers.split(",") if t.strip()]
     print("=" * 78)
     print("RECONCILIATION HARNESS — computed vs. filed (hand-verify each FILED VALUE)")
-    print("This tool never fills the filed value. Reconciliation is the maintainer's step.")
+    print("This tool never fills the filed value. Reconciliation is your step.")
     print("=" * 78)
     for t in tickers:
         print(reconcile_ticker(t, args.cache_dir, price_store, uni, client=client))

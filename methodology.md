@@ -189,7 +189,7 @@ This heuristic is not authoritative and should be spot-checked against the
 real universe run; it is a supplement to, not a replacement for, the
 SIC/filer-history checks above.
 
-### Row-level policy calls (the maintainer, 2026-07-08, not config dials)
+### Row-level policy calls (fixed policy, not config dials)
 
 - **Dual-class shares**: each listed share class that independently clears
   the exchange+cap filters is kept as its own row in `universe.csv` — no
@@ -240,7 +240,7 @@ SIC/filer-history checks above.
 Fundamentals come only from SEC XBRL `companyfacts` (D11). No vendor-precomputed
 ratio is ever trusted. This section documents the mechanical choices and the
 accounting assumptions that could change a number; the *thresholds* those
-numbers are later judged against remain the maintainer's (division of labor).
+numbers are later judged against remain the operator's (division of labor).
 
 ### TTM stitching (`src/fundamentals/ttm.py`)
 
@@ -456,7 +456,7 @@ documented here because the composite's numeric internals aren't otherwise
 visible outside `screen_results.csv`'s `component_*_rank` columns.
 
 **5. D5 amendment — gate-facing trailing P/E redefined (decision D5-b,
-resolved 2026-07-08, the maintainer).** The reconciliation's EPS-based trailing P/E
+resolved 2026-07-08).** The reconciliation's EPS-based trailing P/E
 (price ÷ TTM diluted-EPS-by-quarter-sum) is **share-count-biased**: summing
 independently-filed quarterly diluted EPS drifts materially from a
 share-count-consistent figure when the share count moves during the TTM
@@ -523,10 +523,10 @@ It does not — and by design cannot, since it is a different code path —
 catch a stale **TTM flow** input (e.g. interest expense, net income) whose
 `period_end` lags the name's primary/anchor period. `metrics.csv` can and
 does contain gate-relevant numbers built on such stale flows: verified
-against the frozen run, `trailing_pe_mcap`'s net-income input is >120 days
-stale for 4 names (NRC, ESOA, PNRG, FOSL) and `interest_coverage`'s
-interest-expense input is >120 days stale for 6 names (HRB, LEN, LEN-B,
-PNRG, ASTS, BAER) — none of these carried any flag in `metrics.csv` itself.
+against a full run, `trailing_pe_mcap`'s net-income input was >120 days
+stale for a handful of names and `interest_coverage`'s interest-expense
+input was >120 days stale for several more — none of which carried any flag
+in `metrics.csv` itself.
 
 `src/screen/data.py::is_flow_stale` (same 120-day threshold
 `src/metrics/dq.py` already uses for DQ surfacing, applied here specifically

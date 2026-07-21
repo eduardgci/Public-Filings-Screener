@@ -20,7 +20,7 @@ family as company_tickers.json but exchange-tagged):
 
 Reuses WP-1's EdgarClient machinery (cache/rate-limiter/retry via the shared
 `_get_with_retry` pattern) rather than forking new fetch code — mirrors how
-sic_lookup.py and (formerly) fmp_client.py were built on the same primitives.
+sic_lookup.py was built on the same primitives.
 This module owns its own thin HTTP client rather than extending EdgarClient
 directly, so EdgarClient (WP-1, already tested/committed) stays untouched.
 

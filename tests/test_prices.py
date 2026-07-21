@@ -2,7 +2,7 @@
 Stooq per-name fallback, provenance (source + as-of) on every row.
 
 yfinance.download() itself is never called in this test suite (this
-sandbox cannot reach Yahoo endpoints, and yfinance may not even be
+test environment cannot reach Yahoo endpoints, and yfinance may not even be
 installed in every test environment) — YfinanceBatchSource takes an
 injectable `downloader` callable, so tests substitute a fake that returns
 a minimal pandas-DataFrame-like object without importing the real

@@ -1,7 +1,7 @@
 """Shared loaders for the metrics stage: cached companyfacts, the price store
 frozen by the universe run, and the universe survivor rows. Cache-first and
 offline-safe; a live EDGAR fetch is only attempted when a client is passed
-(the maintainer's laptop run), never in the sandbox.
+(a live run), never offline.
 """
 
 from __future__ import annotations

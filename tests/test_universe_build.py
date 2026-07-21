@@ -6,7 +6,7 @@ summary formatting.
 WP-2b: FMP is gone. This now mocks company_tickers_exchange.json (exchange
 client), EDGAR submissions (SIC + filer history), the XBRL shares frame,
 and injects fake yfinance/Stooq price sources — consistent with the
-project's "OFFLINE tests only" constraint (this sandbox cannot reach
+project's "OFFLINE tests only" constraint (the test environment cannot reach
 sec.gov, stooq.com, or Yahoo endpoints either).
 """
 

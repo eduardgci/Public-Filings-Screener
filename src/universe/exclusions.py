@@ -49,7 +49,7 @@ SIC -> category map (also recorded in methodology.md):
   6798       REITs (explicit SIC, sits above the 6500-6599 range numerically
              but is a REIT by definition, hence called out separately)
 
-Row-level dual-class / OTC-uplisted policy (the maintainer's calls, 2026-07-08, not
+Row-level dual-class / OTC-uplisted policy (a judgment call for whoever runs its, 2026-07-08, not
 config dials because they are not in config/thresholds.yaml D1-D9 and do not
 change per-run):
   - Dual-class share tickers: each ticker/CIK-linked class that independently
@@ -65,7 +65,7 @@ Filer-history lookback window (WP-2b, stage `filer_type`): 18 months is a
 hardcoded, documented constant here — not a config/thresholds.yaml dial.
 It is a mechanical fact about how the operating-vs-fund filer check is
 performed (same category as the SIC range boundaries above, which are also
-constants, not dials), not a D1-D9 screening threshold the maintainer would want to
+constants, not dials), not a D1-D9 screening threshold an operator would want to
 re-tune per run. See `FILER_HISTORY_LOOKBACK_MONTHS` below.
 """
 

@@ -4,7 +4,7 @@
 
 Reads the universe.csv survivor set (excluded==False), loads each name's
 companyfacts (cache-first; --live fetches missing ones via the EDGAR client on
-the maintainer's machine), computes every D-register metric with provenance,
+a machine with live network access), computes every D-register metric with provenance,
 and writes:
 
   data/processed/metrics.csv     one row per name, one column per metric +

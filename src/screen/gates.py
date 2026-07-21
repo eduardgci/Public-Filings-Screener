@@ -35,11 +35,11 @@ balance-sheet INSTANTS only, but TTM flows can also go stale independently
 -- e.g. an interest_expense figure carried over from a stale filing can
 make interest_coverage numerically defined but unusable, so flow period_end
 must be checked before trusting any TTM-flow-derived gate input.
-Verified against the frozen run: trailing_pe_mcap net_income input is stale
-(>120d vs anchor) for 4 names (NRC, ESOA, PNRG, FOSL) and interest_coverage's
-interest-expense input is stale for 6 names (HRB, LEN, LEN-B, PNRG, ASTS,
-BAER) -- both now gate-fail with an explicit staleness reason rather than
-using the numeric value silently.
+Verified against a full run: a handful of names carry a stale
+trailing_pe_mcap net_income input (>120d vs anchor), and several more carry
+a stale interest-expense input behind interest_coverage -- both now
+gate-fail with an explicit staleness reason rather than using the numeric
+value silently.
 """
 
 from __future__ import annotations

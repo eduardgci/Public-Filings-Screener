@@ -382,7 +382,7 @@ def trailing_pe(b: FundamentalBundle, m: MarketInput) -> Metric:
 
 
 def trailing_pe_mcap(b: FundamentalBundle, m: MarketInput) -> Metric:
-    """Post-reconciliation D5 AMENDMENT (2026-07-08, the maintainer, decision D5-b):
+    """Post-reconciliation D5 AMENDMENT (2026-07-08, decision D5-b):
     gate-facing trailing P/E = market_cap / TTM GAAP net income.
     Share-count-consistent (unlike price/EPS-quarter-sum, which drifts under
     buybacks — SMPL case: EPS-based -1.19 vs identity -1.13 after ~9%
