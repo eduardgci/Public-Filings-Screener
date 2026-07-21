@@ -13,8 +13,8 @@ error handling, schema navigation.
 filed data or used to verify metric computations (Phase 1 DoD's 5-name
 reconciliation must run against live EDGAR data on the maintainer's machine).
 
-To replace with real recorded fixtures, run on an unrestricted network:
-    python -m src.fundamentals.fetch_demo --tickers FIZZ,SMPL,HAIN
+To replace with real recorded fixtures, run the pipeline on an unrestricted
+network (e.g. `python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN --live`)
 and copy the cached payloads from data/raw/ into this directory (then update
 this README and delete this warning).
 
