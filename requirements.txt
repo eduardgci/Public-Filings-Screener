@@ -2,7 +2,7 @@
 # Runtime
 requests==2.32.3
 PyYAML==6.0.2
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 
 # Market layer (WP-2b, D11 revision: free stack, no vendor keys).
 # yfinance is the primary price source (batch download); Stooq (per-name
