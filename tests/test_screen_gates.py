@@ -105,7 +105,7 @@ def test_pe_gate_null_market_cap_fails_not_silently_passes():
 
 
 def test_pe_gate_stale_net_income_flow_fails_gate():
-    """Reproduces the handoff's explicit gap: a TTM flow (here net_income,
+    """Reproduces a real staleness gap: a TTM flow (here net_income,
     trailing_pe_mcap's numerator input) whose period_end lags the anchor
     period by >120d must be treated unavailable for gating, even though the
     scalar metric value is computed and would otherwise pass."""

@@ -50,11 +50,11 @@ from src.metrics.loaders import load_companyfacts, load_price_store, load_univer
 # period_end lags the name's primary/anchor period is likely a tag the filer
 # stopped reporting). WP-5 applies the same threshold to whichever flow feeds
 # a GATE input specifically (interest_coverage's interest expense,
-# trailing_pe_mcap's net income) — the handoff's explicit note ("staleness
-# guard covers balance-sheet instants only; TTM flows can still be stale,
-# e.g. FIZZ interest_coverage on 2020 interest expense") is a real gap this
-# module closes for gate-facing consumption without touching the frozen
-# metrics.csv or src/metrics/ at all.
+# trailing_pe_mcap's net income) — the existing staleness guard covers
+# balance-sheet instants only, but TTM flows can go stale independently too
+# (e.g. FIZZ's interest_coverage carried a 2020 interest expense figure), so
+# this module closes that gap for gate-facing consumption without touching
+# the frozen metrics.csv or src/metrics/ at all.
 FLOW_STALE_DAYS = 120
 
 

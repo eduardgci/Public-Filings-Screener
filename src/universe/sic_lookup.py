@@ -1,6 +1,6 @@
 """EDGAR submissions endpoint: per-issuer SIC code + recent form history.
 
-Scope (BUILD_PLAN.md WP-2, extended WP-2b): fetch SIC (for financials/REIT/
+Scope (methodology.md WP-2, extended WP-2b): fetch SIC (for financials/REIT/
 BDC/SPAC exclusion by SIC range), recent form types + filing dates (for the
 20-F/40-F ADR/FPI exclusion, D9, AND the WP-2b filer-history operating-
 company check — see exclusions.py's `filer_type` stage), from

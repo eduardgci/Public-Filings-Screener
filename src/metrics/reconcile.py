@@ -1,4 +1,4 @@
-"""Reconciliation harness (BUILD_PLAN.md WP-3 item 5 — the maintainer's DoD).
+"""Reconciliation harness (methodology.md WP-3 item 5 — the maintainer's DoD).
 
     python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN,DEMO,CALM
 

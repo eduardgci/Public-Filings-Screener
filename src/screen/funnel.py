@@ -17,8 +17,8 @@ STAGE_LABELS = {
     "gross_margin": "Pass gross-margin gate (D2)",
     "valuation_pe": "Pass valuation P/E gate (D4/D5-AMENDED)",
     "fcf": "Pass FCF gate (D7)",
-    "leverage": "Pass leverage gate (D7 addendum -- NULL in v1, not applied)",
-    "interest_coverage": "Pass interest-coverage gate (D7 addendum -- NULL in v1, not applied)",
+    "leverage": "Pass leverage gate (D7 extension -- NULL in v1, not applied)",
+    "interest_coverage": "Pass interest-coverage gate (D7 extension -- NULL in v1, not applied)",
     "survivors": "Survivors (pass every APPLIED gate)",
 }
 

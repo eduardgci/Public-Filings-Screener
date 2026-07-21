@@ -1,6 +1,6 @@
 """Structured error records for the EDGAR client.
 
-Design rationale: BUILD_PLAN.md WP-1 requires the client to "fail loudly with
+Design rationale: methodology.md WP-1 requires the client to "fail loudly with
 a structured error record — never silently skip an issuer." A raised
 exception alone would satisfy "fail loudly" for a single call, but a batch
 fetch (the 5-ticker demo, and later the full universe) needs to keep going

@@ -1,5 +1,5 @@
 """Metric library: valuation / quality / leverage metrics from stitched TTM
-fundamentals + the market layer (BUILD_PLAN.md WP-3 / Phase 1 row 1e).
+fundamentals + the market layer (methodology.md WP-3 / Phase 1 row 1e).
 
 DIVISION OF LABOR: this module computes metrics and attaches provenance. It
 does NOT apply screen gates, score, rank, or judge a company. The only

@@ -1,9 +1,9 @@
-"""Config-driven exclusion engine for universe assembly (BUILD_PLAN.md D9).
+"""Config-driven exclusion engine for universe assembly (methodology.md D9).
 
 DIVISION OF LABOR: every threshold/policy value used here is read from
 config/thresholds.yaml (via src.config.load_thresholds) or passed in
 explicitly by the caller from that same config. No threshold is hardcoded
-or chosen in this module — see BUILD_PLAN.md §1 "Division of labor" and the
+or chosen in this module — see methodology.md §1 "Division of labor" and the
 WP-2/WP-2b kickoff's hard rule. If a config key this module needs is
 missing, that is a configuration error to raise loudly, not a default to
 invent here.

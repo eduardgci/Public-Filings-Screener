@@ -1,7 +1,7 @@
 """SEC XBRL frames API: one call returns a single fact for every filer in a
 given period, instead of one companyfacts call per issuer.
 
-Scope (BUILD_PLAN.md WP-2b / D11 revision): used here specifically for
+Scope (methodology.md WP-2b / D11 revision): used here specifically for
 cover-page shares outstanding —
   https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/CY{yyyy}Q{q}I.json
 — replacing FMP's per-symbol market-cap/shares field. "I" suffix = the

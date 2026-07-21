@@ -1,5 +1,5 @@
 """Price fetch: yfinance batch download primary, Stooq CSV per-name fallback
-(BUILD_PLAN.md WP-2b item 3, replacing FMP's price/market-cap field).
+(methodology.md WP-2b item 3, replacing FMP's price/market-cap field).
 
 Fetch ONLY for names that already survived the exchange/SIC/filer-type
 filters (spec item 3's "never price the full ~7,000-name list") — callers
@@ -14,10 +14,9 @@ Design:
     — used only as a per-name fallback for tickers yfinance didn't return
     usable data for, per spec item 3.
   - Both sources are injected as objects (not hardcoded to the `yfinance`
-    module or `requests.get`) so tests can substitute fakes — this sandbox
-    cannot reach either endpoint (see BUILD_PLAN kickoff, "ENVIRONMENT
-    FACT"), so `fetch_prices()` itself is never exercised against a live
-    network call in the test suite.
+    module or `requests.get`) so tests can substitute fakes — the CI/test
+    environment cannot reach either endpoint, so `fetch_prices()` itself is
+    never exercised against a live network call in the test suite.
   - Every returned PriceRow carries `source` ("yfinance" or "stooq") and
     `as_of` (the date of the price observation) so provenance is visible
     downstream (market cap calc, output CSV) per spec item 3/4's "every

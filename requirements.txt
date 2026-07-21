@@ -1,4 +1,4 @@
-# Pinned per BUILD_PLAN.md DoD ("pip install -r requirements.txt" reproducible).
+# Pinned per methodology.md DoD ("pip install -r requirements.txt" reproducible).
 # Runtime
 requests==2.32.3
 PyYAML==6.0.2
@@ -15,7 +15,7 @@ yfinance==1.5.1
 pandas==2.3.3
 
 # Top-10 numbers table (src/report/top10_summary.py, Phase 3 output,
-# BUILD_PLAN.md §3, revised 2026-07-20) -- writes the xlsx deliverable.
+# methodology.md §3, revised 2026-07-20) -- writes the xlsx deliverable.
 openpyxl==3.1.5
 
 # Test-only (kept in main requirements so "fresh clone + pip install -r

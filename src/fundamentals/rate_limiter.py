@@ -1,6 +1,6 @@
 """Token-bucket-free, simple fixed-interval rate limiter.
 
-Rationale: SEC's fair-access guidance caps at 10 req/s; BUILD_PLAN.md WP-1
+Rationale: SEC's fair-access guidance caps at 10 req/s; methodology.md WP-1
 tightens that to <=8 req/s as a safety margin. A minimal sleep-until-next-slot
 limiter is sufficient here (single-process, single-threaded client) — no need
 for a full token-bucket implementation at this scope. Kept as its own class

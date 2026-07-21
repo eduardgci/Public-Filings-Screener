@@ -1,6 +1,6 @@
 """SEC's own exchange-tagged ticker list: company_tickers_exchange.json.
 
-Scope (BUILD_PLAN.md WP-2b / D11 revision): this REPLACES FMP's stock-list +
+Scope (methodology.md WP-2b / D11 revision): this REPLACES FMP's stock-list +
 profile exchange field as the base universe list AND the exchange-filter
 source. No vendor key, no rate-limited per-symbol profile fetch — SEC serves
 the whole exchange-tagged list in one file.

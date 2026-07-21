@@ -1,5 +1,5 @@
 """Tests for src/report/top10_summary.py (Phase-3 top-10 numbers table,
-BUILD_PLAN.md §3, revised 2026-07-20). SYNTHETIC fixtures -- mechanics only,
+methodology.md §3, revised 2026-07-20). SYNTHETIC fixtures -- mechanics only,
 never real filing data (same convention as tests/fixtures_ttm.py)."""
 
 from __future__ import annotations

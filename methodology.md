@@ -515,7 +515,7 @@ with `client=None` here, so a cache miss returns `None` (recorded as
 recomputed `core_ok` population (936 true / 176 false) matches
 `metrics.csv`'s `core_ok` column exactly.
 
-### Gate-facing flow staleness (closes a gap the handoff flagged explicitly)
+### Gate-facing flow staleness (closes a real gap in the balance-sheet-only guard)
 
 `src/fundamentals/ttm.py`'s staleness guard (`BALANCE_SHEET_STALENESS_DAYS`
 = 550d) only rejects stale **balance-sheet instants** (debt, cash, equity).

@@ -1,5 +1,5 @@
 """Ticker-symbol mapping rules between SEC/EDGAR ticker conventions and each
-free price source's own symbol convention (BUILD_PLAN.md WP-2b item 3).
+free price source's own symbol convention (methodology.md WP-2b item 3).
 
 SEC's company_tickers_exchange.json uses a dot for share-class suffixes
 (e.g. "BRK.B" for Berkshire Hathaway class B). Neither free price source

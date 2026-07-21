@@ -1,6 +1,6 @@
 """SEC EDGAR client: ticker->CIK map + companyfacts fetch, cached and rate-limited.
 
-Scope (BUILD_PLAN.md WP-1): fetch and cache only. No XBRL interpretation,
+Scope (methodology.md WP-1): fetch and cache only. No XBRL interpretation,
 TTM stitching, or metric computation happens here (that's WP-3/WP-4) — this
 client hands back raw parsed JSON as SEC returns it.
 
@@ -29,7 +29,7 @@ from src.fundamentals.rate_limiter import RateLimiter
 COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 COMPANY_FACTS_URL_TEMPLATE = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json"
 
-DEFAULT_MAX_REQ_PER_SECOND = 8.0  # BUILD_PLAN WP-1: "rate limit <= 8 req/s"
+DEFAULT_MAX_REQ_PER_SECOND = 8.0  # stricter than SEC's fair-access ceiling of 10 req/s
 DEFAULT_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_BACKOFF_BASE_SECONDS = 1.0

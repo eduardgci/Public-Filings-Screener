@@ -1,4 +1,4 @@
-"""Shares-outstanding assembly from SEC XBRL frames (BUILD_PLAN.md WP-2b / D11
+"""Shares-outstanding assembly from SEC XBRL frames (methodology.md WP-2b / D11
 revision item 2).
 
 Policy implemented here (spec, not a chosen threshold — this is mechanical

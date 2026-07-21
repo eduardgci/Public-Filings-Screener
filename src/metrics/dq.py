@@ -1,4 +1,4 @@
-"""Per-name data-quality report (BUILD_PLAN.md WP-3 item 3).
+"""Per-name data-quality report (methodology.md WP-3 item 3).
 
 Fail-loudly discipline: a name whose core inputs are unresolvable gets
 metrics=null + a stated reason, never a guess. Everything ambiguous —

@@ -1,4 +1,4 @@
-"""Screen gates (WP-5, BUILD_PLAN.md Phase 2 / Decisions Register D2/D4-D7).
+"""Screen gates (WP-5, methodology.md Phase 2 / D2, D4-D7).
 
 DIVISION OF LABOR: this module applies gates exactly as configured in
 `config/thresholds.yaml`. It never hardcodes a threshold, never decides a
@@ -12,7 +12,7 @@ with reason "core inputs unresolvable"):
   - GM gate       : gross_margin_ttm >= gross_margin.min (D2)
   - PE gate       : trailing_pe_mcap < valuation.pe_max (D4/D5-AMENDED — the
                     gate-facing P/E is trailing_pe_mcap, NOT the EPS-based
-                    trailing_pe; see BUILD_PLAN.md D5 and methodology.md
+                    trailing_pe; see methodology.md D5 and methodology.md
                     "Post-reconciliation amendments")
   - FCF gate      : TTM FCF (CFO - capex) > 0 AND CFO > 0 AND FCF positive in
                     a majority of the last `fcf_gate.lookback_years` fiscal
@@ -21,7 +21,7 @@ with reason "core inputs unresolvable"):
                     -- NULL in the v1 config, so THIS GATE IS NOT APPLIED in
                     this run (every row passes it as "not gated", not as an
                     auto-fail or a silent pass on missing data — see the
-                    handoff note reproduced in the module docstring below).
+                    null-gate policy note below).
   - Coverage gate : interest_coverage >= fcf_gate.interest_coverage_min --
                     same null-in-v1 treatment as the leverage gate.
 
@@ -30,10 +30,11 @@ name's primary/anchor period (src/screen/data.py::is_flow_stale, mirroring
 the 120-day threshold src/metrics/dq.py already uses for DQ surfacing) is
 treated as UNAVAILABLE for gating purposes, exactly like a missing tag --
 even though the frozen metrics.csv cell holds a computed (but stale-input)
-number. This closes the gap the handoff flagged explicitly: "Staleness
-guard (550d) covers balance-sheet INSTANTS only. TTM flows can still be
-stale: FIZZ interest expense is from 2020 -> its interest_coverage (1,139)
-is UNUSABLE. WP-5 must check flow period_end before trusting coverage."
+number. This closes a real gap: the existing staleness guard (550d) covers
+balance-sheet INSTANTS only, but TTM flows can also go stale independently
+-- e.g. an interest_expense figure carried over from a stale filing can
+make interest_coverage numerically defined but unusable, so flow period_end
+must be checked before trusting any TTM-flow-derived gate input.
 Verified against the frozen run: trailing_pe_mcap net_income input is stale
 (>120d vs anchor) for 4 names (NRC, ESOA, PNRG, FOSL) and interest_coverage's
 interest-expense input is stale for 6 names (HRB, LEN, LEN-B, PNRG, ASTS,

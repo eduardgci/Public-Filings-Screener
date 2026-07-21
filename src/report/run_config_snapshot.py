@@ -1,10 +1,10 @@
 """Copy the active config next to a run's output, so every result is
 traceable to the exact dials that produced it (config/thresholds.yaml
-header comment, and BUILD_PLAN.md WP-1 pattern referenced there).
+header comment, and methodology.md WP-1 pattern referenced there).
 
 This is generic run-provenance plumbing, not a threshold/policy decision —
 it copies whatever config file it's given verbatim. src/report/ was an
-empty stub package after WP-1 (see BUILD_PLAN.md §2, "report/ # funnel
+empty stub package after WP-1 (see methodology.md §2, "report/ # funnel
 stats, ranked shortlist, tearsheet data"); WP-2 is the first work package
 that needs this helper, so it lands here rather than being duplicated
 per-WP.

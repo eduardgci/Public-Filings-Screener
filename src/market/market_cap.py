@@ -1,5 +1,5 @@
 """Market cap = shares outstanding (XBRL frames) x price (yfinance/Stooq),
-as-of dates stamped, D1 band filter applied from config (BUILD_PLAN.md
+as-of dates stamped, D1 band filter applied from config (methodology.md
 WP-2b item 4). Replaces FMP's precomputed `mktCap` field entirely.
 
 DIVISION OF LABOR: the band bounds (`floor_usd`/`ceiling_usd`) are read from

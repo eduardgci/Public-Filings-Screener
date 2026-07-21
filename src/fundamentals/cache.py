@@ -1,6 +1,6 @@
 """On-disk JSON cache for EDGAR responses, keyed by CIK + fetch date.
 
-Rationale: BUILD_PLAN.md WP-1 requires "on-disk cache in data/raw/ keyed by
+Rationale: methodology.md WP-1 requires "on-disk cache in data/raw/ keyed by
 CIK + fetch date (never re-fetch same day)." Date-granularity (not
 request-granularity) is a deliberate, cheap way to respect EDGAR fair-access
 without needing HTTP caching headers (ETag/If-Modified-Since) at this scope —
@@ -66,5 +66,5 @@ class EdgarCache:
 def today_utc() -> date:
     # UTC, not local time: EDGAR is a federal system on US Eastern business
     # hours, but pinning the cache key to UTC avoids local-timezone drift
-    # across machines running the same pipeline (determinism per BUILD_PLAN).
+    # across machines running the same pipeline, keeping cache keys deterministic.
     return datetime.now(timezone.utc).date()

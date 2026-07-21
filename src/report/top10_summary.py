@@ -1,4 +1,4 @@
-"""Phase-3 top-10 numbers table (BUILD_PLAN.md §3, REVISED 2026-07-20).
+"""Phase-3 top-10 numbers table (methodology.md §3, REVISED 2026-07-20).
 
     python3 -m src.report.top10_summary
 
@@ -15,7 +15,7 @@ labeled opportunity/trap, or given a bear case.
 DIVISION OF LABOR: this is the last mechanical step of the screener (Phase 3).
 It does not choose who's in the top N (that's `composite_rank`, already fixed
 by WP-5's config-driven scoring), and it does not comment on any name. Whether
-to look closer at any row is Phase 4, on request, per name (BUILD_PLAN.md
+to look closer at any row is Phase 4, on request, per name (methodology.md
 §3-4, revised 2026-07-20) -- never automatic.
 """
 
@@ -145,7 +145,7 @@ def write_xlsx(rows: list[dict], out_path: Path | str,
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Phase-3 top-10 numbers table (BUILD_PLAN.md §3).")
+    ap = argparse.ArgumentParser(description="Phase-3 top-10 numbers table (methodology.md §3).")
     ap.add_argument("--screen-results", default="data/processed/screen_results.csv")
     ap.add_argument("--metrics-csv", default="data/processed/metrics.csv")
     ap.add_argument("--universe", default="data/processed/universe.csv")
@@ -160,7 +160,7 @@ def main(argv=None):
     rows = build_rows(args.screen_results, args.metrics_csv, args.universe, top_n=args.top_n)
     source_note = (
         f"Generated {today} from {args.screen_results}, {args.metrics_csv}, {args.universe} "
-        f"(mechanical pull, no judgment applied -- BUILD_PLAN.md Phase 3, revised 2026-07-20)."
+        f"(mechanical pull, no judgment applied -- methodology.md Phase 3, revised 2026-07-20)."
     )
     write_xlsx(rows, out_xlsx, source_note=source_note)
     print(f"wrote {out_xlsx} ({len(rows)} rows, top {args.top_n} by composite_rank)")

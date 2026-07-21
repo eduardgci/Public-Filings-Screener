@@ -1,6 +1,6 @@
 """TTM (trailing-twelve-month) stitching from SEC XBRL companyfacts.
 
-Scope (BUILD_PLAN.md WP-3 / Phase 1 rows 1c, and the history inputs 1e needs):
+Scope (methodology.md WP-3 / Phase 1 rows 1c, and the history inputs 1e needs):
 turn a raw `companyfacts` payload (as `EdgarClient` returns it, WP-1) into
 trailing-twelve-month figures with full provenance, plus 5 fiscal years of
 annual history for the stability metrics. This module does NOT compute ratios,
@@ -811,7 +811,7 @@ class SharesFromFacts:
 
 def extract_shares_outstanding(companyfacts: dict) -> SharesFromFacts:
     """Sum dei:EntityCommonStockSharesOutstanding across share classes as of
-    the most recent cover-page date (BUILD_PLAN.md WP-3 rescue-set task).
+    the most recent cover-page date (methodology.md WP-3 rescue-set task).
 
     Multi-class issuers report one cover-page fact per class; in companyfacts
     these appear as multiple facts sharing the most-recent `end`. We sum them

@@ -1,6 +1,6 @@
-# Project 11 — Small-Cap Quality-Value Screen
-# Threshold configuration. Every value below is a frozen v1 default from the
-# Decisions Register (BUILD_PLAN.md §1, D1-D9), locked 2026-07-08.
+# Public Filings Screener — threshold configuration
+# Every value below is a frozen v1 default, locked 2026-07-08. Each dial's
+# rationale is documented inline below and in full in methodology.md.
 # These are DIALS, not code. Do not hardcode thresholds anywhere else in src/ —
 # always read them from this file (or an explicit config variant) so every run
 # is reproducible and re-tuning is visible/disclosable (no-backfitting rule).
@@ -34,7 +34,7 @@ gross_margin:
 # Cheapness ranking itself is the composite score's job, not this gate's.
 valuation:
   pe_max: 25
-  # D5 AMENDED (Jul 8, post-reconciliation, Eduard): the gate itself reads
+  # D5 AMENDED (Jul 8, post-reconciliation): the gate itself reads
   # `trailing_pe_mcap` (market_cap / TTM GAAP net income, share-count-
   # consistent) — see src/screen/gates.py::gate_valuation_pe. It does NOT
   # read the EPS-based ratio described by pe_basis/eps_definition below;
@@ -66,8 +66,9 @@ fcf_gate:
   lookback_years_flag_max: 5
   majority_positive: true
   cfo_positive: true
-  # Leverage ceiling + interest coverage per addendum; wired in Phase 2 (WP-5),
-  # left explicit here so the schema is stable across WPs.
+  # Leverage ceiling + interest coverage are wired into the gate logic
+  # (WP-5) but left null (unset) in this v1 default; kept explicit here so
+  # the schema is stable if a future config chooses to set them.
   leverage_ceiling_net_debt_ebitda: null
   interest_coverage_min: null
 
