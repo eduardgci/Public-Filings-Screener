@@ -3,7 +3,7 @@ mocked EDGAR/exchange/frames clients and fake price sources (no real
 network), CIK join integrity, missing-data handling, CSV writer, funnel
 summary formatting.
 
-WP-2b: FMP is gone. This now mocks company_tickers_exchange.json (exchange
+WP-2b: fully vendor-free. This mocks company_tickers_exchange.json (exchange
 client), EDGAR submissions (SIC + filer history), the XBRL shares frame,
 and injects fake yfinance/Stooq price sources — consistent with the
 project's "OFFLINE tests only" constraint (the test environment cannot reach

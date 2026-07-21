@@ -7,7 +7,7 @@ company check — see exclusions.py's `filer_type` stage), from
 https://data.sec.gov/submissions/CIK{10digit}.json.
 
 WP-2b (D11 revision) change: the ADR/FPI 20-F/40-F path is now the SOLE
-mechanism for that exclusion (FMP's isAdr flag is gone — see
+mechanism for that exclusion (see
 LIMITATIONS.md for the resulting precision change). This module's shape was
 already ready for that; only exclusions.py's stage 5 logic changed.
 
@@ -57,7 +57,7 @@ OPERATING_COMPANY_FORM_TYPES = frozenset({"10-K", "10-K/A", "10-Q", "10-Q/A"})
 class IssuerSubmissionInfo:
     """Normalized view of the fields exclusions.py needs from `submissions`.
 
-    Isolated the same way CompanyProfile isolated (removed WP-2b) FMP
+    Isolated the same way a vendor profile parser would be isolated:
     fields: raw EDGAR JSON is translated here once so downstream exclusion
     logic never touches raw dict keys directly.
     """

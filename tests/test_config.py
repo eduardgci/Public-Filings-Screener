@@ -21,7 +21,7 @@ def test_load_thresholds_has_frozen_d1_d9_values():
         "reits_bdcs": True,
         "spacs_shells": True,
         "adrs_fpis": True,
-        # WP-2b (D11 revision): replaces FMP isEtf/isFund flags with an
+        # WP-2b (D11 revision): no vendor fund flag; instead an
         # EDGAR filer-history check (src/universe/exclusions.py's
         # filer_type stage) — not a D1-D9 threshold change, a mechanical
         # exclusion-detection toggle in the same family as adrs_fpis above.

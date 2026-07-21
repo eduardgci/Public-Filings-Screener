@@ -1,0 +1,66 @@
+name: tests
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # The suite is offline by design: every upstream call is mocked, so CI
+      # never reaches sec.gov, Yahoo, or Stooq. That keeps runs deterministic
+      # and means CI cannot trip SEC's fair-access limits.
+      - name: Run tests
+        run: python -m pytest -q
+
+      # A guard, not a style check: this repo ships the pipeline, never a
+      # run's results or anyone's credentials. Fail the build if either
+      # reappears, rather than discovering it after it is public.
+      - name: Check no secrets or run output are committed
+        run: |
+          status=0
+
+          # 1. A real .env must never be tracked (.env.example is the template).
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error file=.env::.env is committed - it holds credentials"
+            status=1
+          fi
+
+          # 2. Run artifacts are regenerable and name real securities.
+          for f in $(git ls-files 'output/*' 'data/raw/*' 'data/processed/*'); do
+            case "$f" in
+              */.gitkeep) ;;
+              *) echo "::error file=$f::Run artifact committed"; status=1 ;;
+            esac
+          done
+
+          # 3. The placeholder User-Agent must still be a placeholder.
+          if grep -qE 'EDGAR_USER_AGENT=' .env.example && \
+             ! grep -q 'your.email@example.com' .env.example; then
+            echo "::error file=.env.example::.env.example no longer holds the placeholder value"
+            status=1
+          fi
+
+          if [ "$status" -eq 0 ]; then echo "Clean: no secrets or run output tracked."; fi
+          exit $status

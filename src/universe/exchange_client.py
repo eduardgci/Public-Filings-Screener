@@ -1,6 +1,6 @@
 """SEC's own exchange-tagged ticker list: company_tickers_exchange.json.
 
-Scope (methodology.md WP-2b / D11 revision): this REPLACES FMP's stock-list +
+Scope (methodology.md WP-2b): this provides the base stock list +
 profile exchange field as the base universe list AND the exchange-filter
 source. No vendor key, no rate-limited per-symbol profile fetch — SEC serves
 the whole exchange-tagged list in one file.
@@ -20,13 +20,13 @@ family as company_tickers.json but exchange-tagged):
 
 Reuses WP-1's EdgarClient machinery (cache/rate-limiter/retry via the shared
 `_get_with_retry` pattern) rather than forking new fetch code — mirrors how
-sic_lookup.py was built on the same primitives.
+sic_lookup.py is built on the same primitives.
 This module owns its own thin HTTP client rather than extending EdgarClient
 directly, so EdgarClient (WP-1, already tested/committed) stays untouched.
 
 Field parsing is isolated in `parse_company_tickers_exchange()` so a schema
 drift in SEC's file is a one-function fix, matching the isolation pattern
-used for FMP's (now removed) `parse_profile()` and EDGAR's `parse_submission()`.
+used for EDGAR's `parse_submission()`.
 """
 
 from __future__ import annotations

@@ -3,8 +3,8 @@
 These tests pin the exact values in the WP-2/WP-2b spec: SIC boundaries
 (6499 vs 6500), exclusion ordering (first rule that fires wins), ADR flag
 logic (20-F/40-F form-history path — now the SOLE mechanism as of WP-2b,
-FMP's isAdr flag is gone), filer-history operating-company check (WP-2b,
-replaces FMP isEtf/isFund flags), cap-band edges at exactly $100M/$500M,
+20-F/40-F history is the sole signal), filer-history operating-company
+check (WP-2b), cap-band edges at exactly $100M/$500M,
 and missing-SIC/missing-filing-history data-quality surfacing (never
 silently kept or dropped). Config values are pulled from the real
 config/thresholds.yaml (via src.config.load_thresholds) wherever the test
@@ -196,7 +196,7 @@ def test_adrs_fpis_exclusion_respects_config_flag_off():
     assert row.exclusion_stage != "adrs_fpis"
 
 
-# --- Filer-type: non-operating-company exclusion (WP-2b, replaces FMP flags) --
+# --- Filer-type: non-operating-company exclusion (WP-2b) --------------------
 
 
 def test_no_recent_operating_filing_excludes_at_filer_type_stage(full_config):

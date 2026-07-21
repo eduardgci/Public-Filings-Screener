@@ -6,7 +6,7 @@ Run: python3 -m src.universe.build
 
 Pipeline (per WP-2b spec item 7's documented order):
   1. Fetch/cache company_tickers_exchange.json (src.universe.exchange_client)
-     -> base universe list AND exchange field, replacing FMP's stock-list +
+     -> base universe list AND exchange field, providing the stock list +
      profile exchange field.
   2. Fetch/cache EDGAR submissions per CIK (src.universe.sic_lookup) -> SIC
      code, 20-F/40-F form history (ADR/FPI), and 10-K/10-Q filing history

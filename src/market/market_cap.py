@@ -1,6 +1,6 @@
 """Market cap = shares outstanding (XBRL frames) x price (yfinance/Stooq),
 as-of dates stamped, D1 band filter applied from config (methodology.md
-WP-2b item 4). Replaces FMP's precomputed `mktCap` field entirely.
+WP-2b item 4). Market cap is computed here, never read from a vendor field.
 
 DIVISION OF LABOR: the band bounds (`floor_usd`/`ceiling_usd`) are read from
 config/thresholds.yaml (D1) exactly as exclusions.py already does for the

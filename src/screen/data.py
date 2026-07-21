@@ -39,6 +39,8 @@ from typing import Optional
 from src.metrics.build import rescue_market_cap
 from src.metrics.library import FundamentalBundle, MarketInput, MetricSet, build_bundle, compute_all
 from src.metrics.loaders import load_companyfacts, load_price_store, load_universe
+from src.fundamentals.ttm import count_non_statement_facts
+from src.screen.integrity import load_cached_recent_forms
 
 # Source of truth is config/thresholds.yaml's screen_staleness.flow_stale_days
 # (gates.py reads it and passes stale_days= explicitly into is_flow_stale()).
@@ -73,6 +75,11 @@ class ScreenInput:
     bundle: Optional[FundamentalBundle]
     metric_set: Optional[MetricSet]
     load_note: Optional[str] = None  # set when companyfacts/bundle could not be rebuilt
+    # Inputs for src/screen/integrity.py's flags. Carried on the row rather
+    # than re-read later so the integrity layer stays offline and pure.
+    universe_row: Optional[dict] = None
+    recent_forms: Optional[list] = None
+    non_statement_forms: Optional[dict] = None
 
 
 def _band(thresholds: dict) -> tuple[float, float]:
@@ -136,6 +143,9 @@ def build_screen_inputs(
             ticker=ticker, cik=cik, tier=tier, core_ok=ms.core_ok,
             core_missing=list(ms.core_missing), market_cap=mcap,
             bundle=bundle, metric_set=ms,
+            universe_row=urow or None,
+            recent_forms=load_cached_recent_forms(cik, cache_dir=cache_dir),
+            non_statement_forms=count_non_statement_facts(cf, "NetIncomeLoss"),
         ))
     return out
 

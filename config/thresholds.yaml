@@ -86,18 +86,16 @@ screen_staleness:
 
 # --- D9: Universe exclusions -------------------------------------------------
 # Full universe, exclusions on purpose. Applied via SIC codes + EDGAR filing
-# history in src/universe/ (WP-2, extended WP-2b — FMP profile flags removed
-# per D11 revision).
+# history in src/universe/. No vendor profile flags are used anywhere.
 exclusions:
   financials: true          # banks/insurers
   reits_bdcs: true
   spacs_shells: true
   adrs_fpis: true            # ADR/FPI exclusion is itself behind this flag;
-                             # sole mechanism as of WP-2b is 20-F/40-F EDGAR
-                             # filing history (FMP isAdr flag removed)
-  filer_type_operating_company: true   # WP-2b: no 10-K/10-Q in last 18mo -> excluded
-                             # (replaces FMP isEtf/isFund flags; SIC 6726 above
-                             # still independently catches most BDCs/inv. offices)
+                             # sole mechanism is 20-F/40-F EDGAR filing history
+  filer_type_operating_company: true   # no 10-K/10-Q in last 18mo -> excluded
+                             # (SIC 6726 above still independently catches
+                             # most BDCs / investment offices)
 
 # --- D8: Composite score ------------------------------------------------------
 # Equal weights, rank-normalized. Declared no-information prior.
@@ -119,7 +117,7 @@ composite_score:
 
 # --- Data architecture (D11, REVISED 2026-07-08: fully free stack) -----------
 # Fundamentals always from SEC XBRL companyfacts, never vendor precomputed
-# ratios. FMP removed entirely as of WP-2b — no vendor keys anywhere.
+# ratios. No vendor keys anywhere.
 # Recorded here so config review makes the source-of-truth rule visible.
 data_sources:
   fundamentals: sec_xbrl_companyfacts

@@ -1,5 +1,8 @@
 # Public Filings Screener
 
+[![tests](https://github.com/eduardgci/Public-Filings-Screener/actions/workflows/tests.yml/badge.svg)](https://github.com/eduardgci/Public-Filings-Screener/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A fully free, no-vendor-key pipeline that pulls thousands of U.S. equities
 straight from SEC filings, mechanically filters them on gross margin,
 valuation, free cash flow, leverage, and interest coverage, and ranks the
@@ -176,6 +179,35 @@ Runs fully offline against synthetic fixtures (`tests/fixtures/`,
 never recorded from live calls; see `tests/fixtures/README.md`). 296
 tests, all green as of this writing.
 
+### Integrity flags
+
+A name can clear every gate and still be a mechanical artifact rather than
+a cheap company. The pipeline detects the recognizable shapes of that
+problem and records them per name in `screen_results.csv`
+(`integrity_flags`, `integrity_notes`) and in the top-N spreadsheet:
+
+| Flag | Meaning |
+|---|---|
+| `implausible_gm` | Gross margin outside ±100% — a revenue or cost input is wrong |
+| `implausible_pe` | Positive P/E under 3x — usually a one-time gain or a bad stitch, not a bargain |
+| `tax_benefit_earnings` | Net income exceeds pretax income, so earnings are tax-driven |
+| `negative_equity` | Negative book equity; ROIC's denominator is unreliable |
+| `dual_class_mcap` | Multiple listed share classes, so market cap depends on summing them correctly |
+| `thin_revenue` | TTM revenue at or near zero — possibly a non-operating instrument |
+| `pending_ma` | Merger filings in recent history; price may be pinned to a deal |
+| `proxy_data_present` | Payload contained non-statement XBRL (filtered out, but worth verifying) |
+
+**Flags never exclude a name** — they don't affect gate outcomes or rank.
+Every check is a heuristic, and a heuristic that silently drops rows costs
+real candidates invisibly. The pipeline surfaces; you decide.
+
+Related fix: XBRL fact extraction is restricted to 10-K/10-Q filings and
+their amendments. `companyfacts` aggregates every filing type an issuer
+submits, and since the SEC's pay-versus-performance rule, proxy statements
+carry us-gaap-tagged figures that are *not* financial-statement values —
+one of which could otherwise be stitched into TTM net income and fabricate
+an absurd P/E.
+
 ### Config
 
 `config/thresholds.yaml` encodes the default thresholds, each with its
@@ -196,12 +228,12 @@ See `LIMITATIONS.md` for the full list. Highlights:
 - **The cap-floor sensitivity sweep understates true sensitivity** to a
   lower floor, since names below the configured floor are never priced at
   all in a given run.
-- **Several known categories of mechanical false positive exist**
-  (proxy-statement data pollution, dual-class market-cap errors, tax-line
-  P/E artifacts, non-operating instruments scored as operating companies,
-  pending-merger names pinned to deal price) — not yet fixed in code; see
-  `LIMITATIONS.md`'s "Pipeline integrity" section before trusting any row
-  outside a carefully reviewed top-N table.
+- **Known false positives are flagged, not silently dropped.** Tax-driven
+  earnings, implausible ratios, dual-class market caps, non-operating
+  instruments, and pending-merger names each raise an `integrity_flags`
+  entry rather than being excluded — see [Integrity
+  flags](#integrity-flags). A flag means "verify before trusting this
+  multiple," and an *unflagged* name is not a verified name.
 - **`revenue_growth_ttm_yoy` is quarter-tiling only** (no annual+ytd
   fallback) and will read undefined, not guessed, for recent IPOs or
   fiscal-year changes spanning the lookback window.

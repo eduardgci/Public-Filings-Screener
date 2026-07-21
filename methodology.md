@@ -15,23 +15,23 @@ configures a run. What follows documents the mechanical classification rules
 spec so the SIC→category map and ticker heuristics are on the record and
 auditable, not buried in code comments only.
 
-**WP-2b (D11 revision, 2026-07-08)**: FMP was removed entirely — "fully
-free stack, no vendor keys." Two mechanical changes to *how* two of the D9
+**WP-2b (D11 revision, 2026-07-08)**: the pipeline moved to a fully free
+stack with no vendor keys. Two mechanical changes to *how* two of the D9
 exclusions are detected (the underlying D9 policy — which categories get
 excluded — is unchanged):
 
-- **ETF/fund detection**: previously FMP's `isEtf`/`isFund` profile flags.
-  Now SIC 6726 (already a `reits_bdcs`-stage exclusion) plus a new
-  **filer-history check**: an issuer with no 10-K/10-K-A/10-Q/10-Q-A filed
+- **ETF/fund detection**: no vendor profile flag. SIC 6726 (already a
+  `reits_bdcs`-stage exclusion) plus a new **filer-history check**: an
+  issuer with no 10-K/10-K-A/10-Q/10-Q-A filed
   in the trailing 18 months is excluded as a non-operating-company filer
   (funds/trusts file N-CSR/N-Q/N-PORT instead of 10-K/10-Q). This is a new
   pipeline stage, `filer_type`, positioned after `adrs_fpis` and before
   `market_cap`.
-- **ADR/FPI detection**: previously FMP's `isAdr` flag OR 20-F/40-F filing
-  history (either signal sufficient). Now 20-F/40-F filing history is the
-  **sole** mechanism. See "Precision changes from removing FMP" below.
-- **Market cap**: previously FMP's precomputed `mktCap` field. Now computed
-  as shares outstanding (SEC XBRL frames, cover-page `dei:EntityCommonStockSharesOutstanding`)
+- **ADR/FPI detection**: 20-F/40-F filing history is the **sole**
+  mechanism, with no vendor flag as a second signal. See "Precision
+  consequences of the free stack" below.
+- **Market cap**: computed rather than read from a vendor field —
+  shares outstanding (SEC XBRL frames, cover-page `dei:EntityCommonStockSharesOutstanding`)
   × price (yfinance batch, Stooq per-name fallback) — see "Market cap
   computation" below.
 
@@ -54,8 +54,7 @@ are adjacent and non-overlapping by construction.
 1. **Exchange / common-stock-only** — must be NYSE, NYSE American, or
    Nasdaq; a ticker-class heuristic (below) catches units/warrants/preferreds
    the SIC/filer-history checks below don't reliably catch. (WP-2b: the
-   FMP `isEtf`/`isFund` flag check that used to live in this stage moved to
-   the new `filer_type` stage, #6 below — there's no vendor flag anymore.)
+   fund/ETF check moved to the new `filer_type` stage, #6 below.)
 2. **Financials** (SIC 6000–6499)
 3. **REITs / real estate / BDCs** (SIC 6500–6599, 6798, 6726 — SIC 6726
    independently catches most BDCs/investment offices before `filer_type`
@@ -63,12 +62,12 @@ are adjacent and non-overlapping by construction.
 4. **SPACs / shells** (SIC 6770)
 5. **ADRs / FPIs** — 20-F/40-F present in the issuer's recent EDGAR filing
    history (`data.sec.gov/submissions/CIK{10d}.json`, `filings.recent.form`).
-   Sole mechanism as of WP-2b (see "Precision changes" below).
+   Sole mechanism as of WP-2b (see "Precision consequences" below).
 6. **Filer-type (non-operating-company filer)** — WP-2b, new: no
    10-K/10-K-A/10-Q/10-Q-A filed in the trailing 18 months
    (`filings.recent.form` + `filings.recent.filingDate`, parallel arrays).
-   Catches funds/trusts that file N-CSR/N-Q/N-PORT instead, replacing FMP's
-   `isEtf`/`isFund` flags. 18 months is a hardcoded constant in
+   Catches funds/trusts that file N-CSR/N-Q/N-PORT instead. 18 months is a
+   hardcoded constant in
    `src/universe/exclusions.py` (`FILER_HISTORY_LOOKBACK_MONTHS`), not a
    config dial — same category as the SIC range boundaries, a mechanical
    fact about the check rather than a D1-D9 threshold.
@@ -142,19 +141,18 @@ Every price row carries `source` (`"yfinance"` or `"stooq"`) and `as_of`
 `BRK.B`) maps to yfinance's hyphen convention (`BRK-B`) and Stooq's
 lowercase-hyphen-plus-market-suffix convention (`brk-b.us`).
 
-### Precision changes from removing FMP (WP-2b)
+### Precision consequences of the free stack (WP-2b)
 
-- **ADR/FPI**: previously two independent signals (FMP `isAdr` flag OR
-  20-F/40-F filing history); now 20-F/40-F filing history alone. 20-F/40-F
-  is close to definitional for FPI status (FPIs that don't elect to file as
-  domestic filers must use one of these forms), so the practical coverage
-  gap is expected to be small — but it is a real, disclosed reduction in
-  redundancy versus WP-2, recorded here and in LIMITATIONS.md rather than
-  asserted away.
-- **ETF/fund**: previously a direct vendor flag (FMP `isEtf`/`isFund`); now
-  an inferred signal (SIC 6726 + 18-month filer-history check). The
-  filer-history check is a heuristic proxy for "is this an operating
-  company," not an authoritative fund/ETF registry — see LIMITATIONS.md for
+- **ADR/FPI**: detection rests on 20-F/40-F filing history alone, with no
+  second independent signal. 20-F/40-F is close to definitional for FPI
+  status (FPIs that don't elect to file as domestic filers must use one of
+  these forms), so the practical coverage gap is expected to be small — but
+  a single-signal check is a real, disclosed reduction in redundancy,
+  recorded here and in LIMITATIONS.md rather than asserted away.
+- **ETF/fund**: inferred rather than read from a registry — SIC 6726 plus
+  the 18-month filer-history check. That check is a heuristic proxy for "is
+  this an operating company," not an authoritative fund/ETF
+  classification — see LIMITATIONS.md for
   edge cases (e.g. newly-listed operating companies with a thin filing
   history, or high-filing-volume issuers whose `recent` array doesn't reach
   back 18 months).
@@ -572,6 +570,54 @@ cfo unresolvable, or companyfacts absent from the frozen cache) fails every
 A name **survives** iff it passes every gate that IS applied (leverage and
 interest_coverage excluded from that check in v1, since neither is applied
 to anyone).
+
+### Integrity flags (`src/screen/integrity.py`)
+
+Runs after gating, over every row. Emits `integrity_flags` and
+`integrity_notes` into `screen_results.csv`; changes nothing else — not
+gate outcomes, not the composite, not rank.
+
+Detection rules, all applied to already-computed values:
+
+- `implausible_gm` — `gross_margin_ttm` outside `[-1.0, 1.0]`. Above 1.0 is
+  arithmetically impossible; below -1.0 means cost of revenue exceeds twice
+  revenue. Either way an input is wrong, not the company.
+- `implausible_pe` — `trailing_pe_mcap` strictly between 0 and 3.0.
+  Negative P/E is excluded from this rule: negative earnings are already
+  handled by D6, and are not the "suspiciously cheap" shape being detected.
+- `tax_benefit_earnings` — TTM `net_income > pretax_income`, i.e. income
+  tax was a net benefit (valuation-allowance release or similar).
+- `negative_equity` — book equity below zero.
+- `thin_revenue` — TTM revenue at or below $1M while core inputs still
+  resolve: the shape of a contingent-value right or similar non-operating
+  instrument rather than an operating company.
+- `dual_class_mcap` — `is_multi_class_shares` set on the universe row.
+- `pending_ma` — S-4, S-4/A, DEFM14A or PREM14A present in the issuer's
+  recent EDGAR form history, read from the frozen submissions cache (this
+  stage stays offline).
+- `proxy_data_present` — the name's `companyfacts` payload contained
+  non-statement XBRL, which fact extraction filtered out (see below).
+
+Thresholds here are detection bounds for arithmetic impossibility, not
+screening opinions, so they are module constants rather than
+`config/thresholds.yaml` dials — changing one changes what gets reviewed,
+never what passes a gate.
+
+### Source-form filtering (`src/fundamentals/ttm.py`)
+
+`extract_facts` accepts facts only from `10-K`, `10-K/A`, `10-Q`, `10-Q/A`.
+`companyfacts` aggregates XBRL from every filing type an issuer submits,
+and since the SEC's pay-versus-performance rule, DEF 14A proxies carry
+us-gaap-tagged figures for periods that do not correspond to the financial
+statements. Because de-duplication prefers the most recently *filed* value
+for a period, a proxy fact filed after the 10-Q could otherwise supersede
+the real figure and be stitched into TTM net income.
+
+8-K is excluded as well: earnings-release exhibits carry preliminary,
+often non-GAAP figures that a later 10-Q/10-K supersedes.
+
+A fact carrying no `form` at all is kept — SEC payloads occasionally omit
+it, and absence of evidence is not evidence of contamination.
 
 ### Funnel accounting (`src/screen/funnel.py`)
 

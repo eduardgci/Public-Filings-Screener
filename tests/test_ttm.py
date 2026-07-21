@@ -335,3 +335,79 @@ def test_annual_history_returns_up_to_five_years_freshest_concept():
     hist = T.annual_history(cf, ["Revenues"], n_years=5, unit="USD")
     assert len(hist) == 5
     assert [a.fy_end.year for a in hist] == [2025, 2024, 2023, 2022, 2021]
+
+
+# --- source-form filtering (proxy-statement pollution) ----------------------
+# companyfacts aggregates XBRL from every filing type an issuer submits. Since
+# the SEC's pay-versus-performance rule, DEF 14A proxies carry us-gaap-tagged
+# figures that are NOT financial-statement values. Unfiltered, one of those can
+# win freshest-period selection and be stitched into a real metric.
+
+def test_extract_facts_drops_proxy_statement_facts():
+    facts = [
+        F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", "10-Q"),
+        F.fact("2025-01-01", "2025-03-31", 999, "p", "2026-04-01", "Q1", "DEF 14A"),
+    ]
+    cf = F.companyfacts(concepts_usgaap={"NetIncomeLoss": F.usd_concept(facts)})
+    kept = T.extract_facts(cf, "NetIncomeLoss")
+    assert [f.val for f in kept] == [100]
+    assert all(f.form != "DEF 14A" for f in kept)
+
+
+def test_proxy_fact_cannot_win_freshest_selection():
+    """The failure mode this filter exists to prevent: a later-filed proxy
+    fact outranking the real 10-Q figure for the same period, because
+    de-duplication prefers the most recently FILED value."""
+    facts = [
+        F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", "10-Q"),
+        F.fact("2025-01-01", "2025-03-31", 5, "p", "2026-05-01", "Q1", "DEF 14A"),
+    ]
+    cf = F.companyfacts(concepts_usgaap={"NetIncomeLoss": F.usd_concept(facts)})
+    kept, _, _ = T.dedup_prefer_latest_filed(T.extract_facts(cf, "NetIncomeLoss"))
+    assert [f.val for f in kept] == [100], "proxy fact must never supersede the 10-Q"
+
+
+def test_8k_facts_are_excluded_as_preliminary():
+    facts = [F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", "8-K")]
+    cf = F.companyfacts(concepts_usgaap={"Revenues": F.usd_concept(facts)})
+    assert T.extract_facts(cf, "Revenues") == []
+
+
+def test_amendments_are_kept():
+    for form in ("10-K/A", "10-Q/A"):
+        facts = [F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", form)]
+        cf = F.companyfacts(concepts_usgaap={"Revenues": F.usd_concept(facts)})
+        assert len(T.extract_facts(cf, "Revenues")) == 1, form
+
+
+def test_fact_with_no_form_is_kept():
+    """Absence of evidence is not evidence of contamination: SEC payloads
+    sometimes omit `form`, and dropping those would discard real data."""
+    f = {"start": "2025-01-01", "end": "2025-03-31", "val": 100,
+         "accn": "a", "filed": "2026-02-01", "fp": "Q1"}
+    cf = F.companyfacts(concepts_usgaap={"Revenues": F.usd_concept([f])})
+    assert len(T.extract_facts(cf, "Revenues")) == 1
+
+
+def test_periodic_reports_only_false_returns_everything():
+    facts = [
+        F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", "10-Q"),
+        F.fact("2025-01-01", "2025-03-31", 999, "p", "2026-04-01", "Q1", "DEF 14A"),
+    ]
+    cf = F.companyfacts(concepts_usgaap={"NetIncomeLoss": F.usd_concept(facts)})
+    assert len(T.extract_facts(cf, "NetIncomeLoss", periodic_reports_only=False)) == 2
+
+
+def test_count_non_statement_facts_reports_dropped_forms():
+    facts = [
+        F.fact("2025-01-01", "2025-03-31", 100, "a", "2026-02-01", "Q1", "10-Q"),
+        F.fact("2024-01-01", "2024-12-31", 999, "p", "2026-04-01", "FY", "DEF 14A"),
+        F.fact("2023-01-01", "2023-12-31", 888, "p", "2026-04-01", "FY", "DEF 14A"),
+    ]
+    cf = F.companyfacts(concepts_usgaap={"NetIncomeLoss": F.usd_concept(facts)})
+    assert T.count_non_statement_facts(cf, "NetIncomeLoss") == {"DEF 14A": 2}
+
+
+def test_count_non_statement_facts_empty_when_clean():
+    cf = F.companyfacts(concepts_usgaap={"Revenues": F.four_discrete_quarters()})
+    assert T.count_non_statement_facts(cf, "Revenues") == {}

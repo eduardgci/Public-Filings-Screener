@@ -78,11 +78,10 @@ all-free stack implies.
   against live endpoints, but schema drift at any upstream source is
   something only a fresh live run will reveal.
 
-## As of WP-3 / WP-3b (TTM stitching + metric library)
+## TTM stitching and the metric library
 
-Full mechanical detail lives in `methodology.md` §§ "WP-3" and
-"Post-reconciliation amendments"; this section is the limitations-specific
-summary.
+Full mechanical detail lives in `methodology.md`; this section is the
+limitations-specific summary.
 
 - **Every metric definition is a stated assumption, not a fact.** EBIT =
   reported operating income (not pretax+interest); EBITDA = EBIT + D&A;
@@ -122,7 +121,7 @@ summary.
   run to run. Any other stale flow feeding an un-gated metric (e.g. FCF
   yield, ROIC) is not covered by either guard.
 
-## As of WP-5 (screen: gates, funnel, composite, sensitivity)
+## Screen stage: gates, funnel, composite, sensitivity
 
 - **The cap-floor sensitivity sweep understates true sensitivity to a lower
   floor.** `market_cap.floor_usd` is applied upstream during universe
@@ -146,29 +145,41 @@ summary.
   false positive. That's exactly what the Tier-B audit findings below, and
   the on-demand Phase 4 deep-dive, exist to catch.
 
-## Pipeline integrity: known false-positive categories — not yet fixed in code
+## Pipeline integrity: known false-positive categories
 
-Hand-checking gate-survivors against their actual SEC filings (outside this
-automated pipeline) is a useful QA step, and doing that on a real universe
-surfaced several categories of mechanical false positive the screen does
-not currently catch on its own. These are **disclosed, not silently
-patched** — a survivor can clear every gate and still be one of these:
+Hand-checking gate-survivors against their actual SEC filings surfaced
+several categories of mechanical false positive — cases where a name clears
+every gate for reasons that have nothing to do with being a good business.
 
-| Category | What goes wrong |
-|---|---|
-| Proxy-statement data pollution | A DEF 14A pay-vs-performance XBRL fact leaks into the TTM net-income stitch, fabricating an unrealistically low P/E |
-| Dual-class market-cap error | The screen can use a single share class's market cap when a company has multiple listed classes, understating true market cap and overstating cheapness |
-| Tax-line P/E manufacture | A one-time tax benefit or valuation-allowance release can create an illusory single-digit P/E |
-| Non-operating instrument scored as an operating company | A contingent-value right or similar non-operating security with no real revenue can pass every gate on garbage inputs |
-| Pending M&A | A name trading under a signed cash-merger agreement has a deal-pinned price, not a value mispricing, but nothing in the gates currently flags this |
+One of these is now fixed at the source. The rest are **detected and
+flagged**, per name, in `screen_results.csv`'s `integrity_flags` /
+`integrity_notes` columns and in the top-N spreadsheet.
 
-These are candidates for future pipeline fixes (filter non-10-K/10-Q filing
-types out of the fundamentals stitch; ratio sanity bounds so an impossible
-GM/P-E routes to core-missing instead of ranking; dual-class market-cap
-handling; a pending-M&A flag) rather than one-off patches, but **none of
-these are implemented yet** — anyone reading `screen_results.csv` directly,
-rather than a curated top-N table, should expect to find names like these
-and verify manually before trusting the raw multiple.
+| Category | What goes wrong | Status |
+|---|---|---|
+| Proxy-statement data pollution | A DEF 14A pay-versus-performance XBRL fact leaks into the TTM net-income stitch, fabricating an unrealistically low P/E | **Fixed.** Fact extraction is restricted to 10-K/10-Q and amendments (`src/fundamentals/ttm.py`), so non-statement XBRL can no longer enter a metric. Payloads that contained such facts still raise `proxy_data_present` as an advisory |
+| Tax-line P/E manufacture | A one-time tax benefit or valuation-allowance release creates an illusory single-digit P/E | Flagged `tax_benefit_earnings` when TTM net income exceeds pretax income |
+| Implausible ratios | An impossible gross margin or a near-zero P/E indicates a broken input rather than a cheap company | Flagged `implausible_gm` / `implausible_pe` |
+| Dual-class market-cap error | Market cap depends on summing every listed share class; getting it wrong understates cap and overstates cheapness | Flagged `dual_class_mcap` when the issuer has multiple classes |
+| Non-operating instrument scored as an operating company | A contingent-value right or similar security with no real revenue passes gates on garbage inputs | Flagged `thin_revenue` when TTM revenue is at or near zero |
+| Pending M&A | A name under a signed cash-merger agreement trades at deal price; the "discount" is deal risk, not mispricing | Flagged `pending_ma` when merger forms (S-4, DEFM14A, PREM14A) appear in recent EDGAR history |
+
+**Flags never exclude a name.** They do not change gate outcomes, the
+composite score, or rank. This is deliberate: every check above is a
+heuristic, and a heuristic that silently drops rows costs real candidates
+for reasons the reader cannot see. The pipeline surfaces; the person
+decides.
+
+The corollary is that **a flag still requires you to go read the filing.**
+`pending_ma` fires on a deal that may have already closed or been
+terminated; `thin_revenue` fires on a genuine pre-revenue operating
+company as readily as on a CVR. Treat a flag as "verify this before
+trusting the multiple," not as a verdict.
+
+Equally, **an unflagged name is not a verified name.** These checks catch
+recognizable shapes of failure, not every possible one. Anyone reading
+`screen_results.csv` directly, rather than a reviewed top-N table, should
+still expect artifacts that no flag caught.
 
 ## Phase 3/4 scope
 
@@ -183,10 +194,10 @@ flagged. Two things follow from this:
   a deep dive, has not been rejected** — it simply hasn't been looked at
   past its raw numbers. Names just outside the cutoff in particular may be
   perfectly good candidates that just missed it.
-- **The false-positive categories above are only found by reading filings
-  by hand** — the numbers-only pipeline stage would not, by itself, catch
-  any of them. Anyone doing a manual deep-dive on a survivor should assume
-  the raw multiple is unverified until re-checked against the filing.
+- **Integrity flags narrow where to look; they do not replace looking.**
+  The flags described above catch recognizable failure shapes, but a
+  deep-dive on any survivor should still assume the raw multiple is
+  unverified until re-checked against the filing itself.
 
 ## New metric caveat: revenue growth
 

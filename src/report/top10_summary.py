@@ -93,6 +93,10 @@ def build_rows(screen_results_path: Path | str, metrics_path: Path | str,
                 if note:
                     undefined_notes.append(f"{header}: {note}")
         row["undefined_notes"] = "; ".join(undefined_notes)
+        # Integrity flags ride along to the deliverable: a name can rank #1
+        # and still be a mechanical artifact, and the top-N table is where
+        # someone actually decides what to read next.
+        row["integrity_flags"] = (sr.get("integrity_flags") or "").strip()
         out.append(row)
     return out
 
@@ -103,7 +107,9 @@ def write_xlsx(rows: list[dict], out_path: Path | str,
     ws = wb.active
     ws.title = "Top 10"
 
-    headers = ["Rank", "Ticker", "Company", "Composite Score"] + [h for h, _c, _f in METRIC_COLUMNS] + ["Notes (undefined figures only)"]
+    headers = (["Rank", "Ticker", "Company", "Composite Score"]
+               + [h for h, _c, _f in METRIC_COLUMNS]
+               + ["Integrity flags (verify before trusting)", "Notes (undefined figures only)"])
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True)
@@ -113,6 +119,7 @@ def write_xlsx(rows: list[dict], out_path: Path | str,
         values = [row["rank"], row["ticker"], row["company"], row["composite_score"]]
         for _h, col, _fmt in METRIC_COLUMNS:
             values.append(row[col])
+        values.append(row.get("integrity_flags", ""))
         values.append(row["undefined_notes"])
         ws.append(values)
 
@@ -129,10 +136,12 @@ def write_xlsx(rows: list[dict], out_path: Path | str,
             ws.cell(row=r, column=col_idx).number_format = fmt
 
     ws.column_dimensions["C"].width = 28
-    notes_col = 5 + len(METRIC_COLUMNS)
-    ws.column_dimensions[get_column_letter(notes_col)].width = 50
-    for r in range(2, n + 2):
-        ws.cell(row=r, column=notes_col).alignment = Alignment(wrap_text=True)
+    flags_col = 5 + len(METRIC_COLUMNS)
+    notes_col = flags_col + 1
+    for col in (flags_col, notes_col):
+        ws.column_dimensions[get_column_letter(col)].width = 40
+        for r in range(2, n + 2):
+            ws.cell(row=r, column=col).alignment = Alignment(wrap_text=True)
 
     ws.freeze_panes = "A2"
 

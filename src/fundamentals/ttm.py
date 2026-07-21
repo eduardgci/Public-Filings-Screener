@@ -195,8 +195,52 @@ class InstantValue:
 # Fact extraction + de-duplication
 # ---------------------------------------------------------------------------
 
+# Only facts sourced from a periodic report are eligible for financial-
+# statement stitching. `companyfacts` aggregates XBRL from EVERY filing type
+# an issuer submits, including proxy statements (DEF 14A / DEFA14A), which
+# since the SEC's pay-versus-performance rule carry tagged us-gaap figures
+# — notably a "compensation actually paid" net-income-style fact — for
+# periods that do NOT correspond to the issuer's financial statements.
+#
+# Left unfiltered, such a fact can win the freshest-period selection and be
+# stitched into TTM net income, fabricating an absurdly low P/E on an
+# otherwise ordinary company. Restricting extraction to periodic reports
+# (and their amendments) removes that whole class of contamination at the
+# source rather than trying to detect the resulting bad ratio downstream.
+#
+# 8-K is deliberately NOT included: earnings-release exhibits carry
+# preliminary, often non-GAAP figures that a later 10-Q/10-K supersedes.
+PERIODIC_REPORT_FORMS = frozenset({"10-K", "10-K/A", "10-Q", "10-Q/A"})
+
+# Forms observed to carry us-gaap-tagged facts that are NOT financial
+# statement figures. Facts from these are dropped and counted, so a name
+# whose numbers changed because of this filter is auditable rather than
+# silently different.
+KNOWN_NON_STATEMENT_FORMS = frozenset(
+    {"DEF 14A", "DEFA14A", "DEFM14A", "PRE 14A", "8-K", "8-K/A", "S-1", "S-4", "424B3"}
+)
+
+
+def is_periodic_report_form(form: Optional[str]) -> bool:
+    """True iff `form` is a 10-K/10-Q (or amendment) — the only filing types
+    whose XBRL facts are financial-statement figures.
+
+    A fact with NO form recorded returns True: SEC's own `companyfacts`
+    payloads occasionally omit `form`, and dropping those would discard
+    legitimate statement data. Absence of evidence is not treated as
+    evidence of contamination.
+    """
+    if form is None:
+        return True
+    return form.strip().upper() in {f.upper() for f in PERIODIC_REPORT_FORMS}
+
+
 def extract_facts(
-    companyfacts: dict, concept: str, taxonomy: str = "us-gaap", unit: Optional[str] = None
+    companyfacts: dict,
+    concept: str,
+    taxonomy: str = "us-gaap",
+    unit: Optional[str] = None,
+    periodic_reports_only: bool = True,
 ) -> list[Fact]:
     """Pull all facts for one concept out of a companyfacts payload.
 
@@ -205,6 +249,11 @@ def extract_facts(
     concept or malformed entries yield an empty list rather than raising —
     absence is surfaced by the caller as a missing-tag data-quality note,
     not an exception that aborts a batch.
+
+    `periodic_reports_only` (default True) drops facts sourced from anything
+    other than a 10-K/10-Q or amendment — see PERIODIC_REPORT_FORMS for why
+    this matters. Pass False only to inspect the unfiltered payload (e.g.
+    diagnostics); the pipeline itself always filters.
     """
     facts_root = (companyfacts or {}).get("facts", {})
     tax = facts_root.get(taxonomy, {})
@@ -225,6 +274,9 @@ def extract_facts(
                 # A single malformed fact is skipped, not fatal; the concept
                 # can still resolve from its well-formed siblings.
                 continue
+            if periodic_reports_only and not is_periodic_report_form(a.get("form")):
+                # Non-statement source (proxy statement, 8-K exhibit, etc.).
+                continue
             out.append(
                 Fact(
                     concept=concept,
@@ -242,6 +294,29 @@ def extract_facts(
                 )
             )
     return out
+
+
+def count_non_statement_facts(
+    companyfacts: dict, concept: str, taxonomy: str = "us-gaap"
+) -> dict[str, int]:
+    """Count, per source form, the facts `extract_facts` filters out.
+
+    Used for data-quality reporting: a name with a nonzero count here had
+    non-financial-statement XBRL (typically proxy pay-versus-performance
+    data) in its payload, which earlier revisions of this pipeline could
+    have stitched into a real metric. Returns {} when nothing was dropped.
+    """
+    dropped: dict[str, int] = {}
+    facts_root = (companyfacts or {}).get("facts", {})
+    concept_block = facts_root.get(taxonomy, {}).get(concept)
+    if not concept_block:
+        return dropped
+    for arr in concept_block.get("units", {}).values():
+        for a in arr:
+            form = a.get("form")
+            if form is not None and not is_periodic_report_form(form):
+                dropped[form] = dropped.get(form, 0) + 1
+    return dropped
 
 
 def dedup_prefer_latest_filed(

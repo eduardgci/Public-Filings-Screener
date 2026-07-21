@@ -33,6 +33,7 @@ from src.screen.composite import COMPONENTS, compute_composite
 from src.screen.data import build_screen_inputs, load_metrics_rows
 from src.screen.funnel import compute_funnel, render_funnel_markdown
 from src.screen.gates import GATE_ORDER, evaluate_gates
+from src.screen.integrity import evaluate as evaluate_integrity
 from src.screen.sensitivity import render_sensitivity_markdown, run_sensitivity
 
 
@@ -74,6 +75,17 @@ def build_results_rows(screen_inputs, thresholds) -> tuple[list[dict], list, lis
         row["survives_all_applied_gates"] = oc.survives_all_applied_gates
         row["failing_gates"] = "|".join(oc.failing_gates)
 
+        # Integrity flags never change gate outcome or rank — they are
+        # advisory columns telling the reader what to verify. See
+        # src/screen/integrity.py for why this is flag-not-exclude.
+        row.update(evaluate_integrity(
+            metric_set=si.metric_set,
+            bundle=si.bundle,
+            universe_row=si.universe_row,
+            recent_forms=si.recent_forms,
+            non_statement_forms=si.non_statement_forms,
+        ).as_columns())
+
         cr = rank_by_ticker.get(si.ticker)
         if cr is not None:
             row["composite_score"] = "" if cr.score is None else repr(cr.score)
@@ -103,6 +115,7 @@ def csv_fieldnames() -> list[str]:
         base += [f"gate_{gname}", f"gate_{gname}_reason", f"gate_{gname}_value"]
     base += ["net_debt_ebitda_value", "interest_coverage_value",
             "survives_all_applied_gates", "failing_gates",
+            "integrity_flags", "integrity_notes",
             "composite_score", "composite_rank", "n_components_available"]
     for comp in COMPONENTS:
         base += [f"component_{comp}_raw", f"component_{comp}_rank"]

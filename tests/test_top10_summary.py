@@ -9,7 +9,7 @@ import csv
 import openpyxl
 import pytest
 
-from src.report.top10_summary import build_rows, write_xlsx
+from src.report.top10_summary import METRIC_COLUMNS, build_rows, write_xlsx
 
 
 def _write_csv(path, fieldnames, rows):
@@ -113,3 +113,43 @@ def test_write_xlsx_roundtrip(sample_paths, tmp_path):
     data_rows = [row for row in ws.iter_rows(min_row=2, max_row=11, values_only=True)]
     assert len(data_rows) == 10
     assert data_rows[0][1] == "T01"  # ticker column
+
+
+# --- integrity flags reach the deliverable ---------------------------------
+
+def test_integrity_flags_are_carried_into_top_n_rows(tmp_path):
+    """A name can rank #1 and still be a mechanical artifact. The flag has to
+    survive the join into the xlsx, or the reader never sees it."""
+    screen = tmp_path / "screen_results.csv"
+    screen.write_text(
+        "ticker,composite_rank,composite_score,integrity_flags,integrity_notes\n"
+        "AAA,1,0.9,implausible_pe|pending_ma,pe=0.4\n"
+        "BBB,2,0.8,,\n",
+        encoding="utf-8",
+    )
+    metrics = tmp_path / "metrics.csv"
+    metrics.write_text("ticker\nAAA\nBBB\n", encoding="utf-8")
+    universe = tmp_path / "universe.csv"
+    universe.write_text("ticker,name\nAAA,Alpha Co\nBBB,Beta Co\n", encoding="utf-8")
+
+    rows = build_rows(screen, metrics, universe, top_n=10)
+    by_ticker = {r["ticker"]: r for r in rows}
+    assert by_ticker["AAA"]["integrity_flags"] == "implausible_pe|pending_ma"
+    assert by_ticker["BBB"]["integrity_flags"] == ""
+
+
+def test_xlsx_has_an_integrity_flag_column(tmp_path):
+    from openpyxl import load_workbook
+
+    rows = [{
+        "rank": 1, "ticker": "AAA", "company": "Alpha Co", "composite_score": 0.9,
+        "undefined_notes": "", "integrity_flags": "implausible_pe",
+        **{col: None for _h, col, _f in METRIC_COLUMNS},
+    }]
+    out = tmp_path / "t.xlsx"
+    write_xlsx(rows, out)
+    ws = load_workbook(out).active
+    headers = [c.value for c in ws[1]]
+    assert any("Integrity" in (h or "") for h in headers)
+    flag_idx = next(i for i, h in enumerate(headers) if "Integrity" in (h or ""))
+    assert ws[2][flag_idx].value == "implausible_pe"

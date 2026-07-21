@@ -4,7 +4,7 @@ given period, instead of one companyfacts call per issuer.
 Scope (methodology.md WP-2b / D11 revision): used here specifically for
 cover-page shares outstanding —
   https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/CY{yyyy}Q{q}I.json
-— replacing FMP's per-symbol market-cap/shares field. "I" suffix = the
+— the shares-outstanding source for market cap. "I" suffix = the
 frame is an *instantaneous* (point-in-time) fact, not a duration; this is
 the correct suffix for a balance-sheet-date-style cover-page shares count
 (see SEC's XBRL frames API documentation).

@@ -1,6 +1,6 @@
 """Tests for SicLookupClient: User-Agent guard, cache, SIC/form-history
 parsing, missing-SIC normalization to None, and (WP-2b) the filer-history
-operating-company check that replaces FMP's isEtf/isFund flags.
+operating-company check (the vendor-free fund/ETF detection path).
 """
 
 from __future__ import annotations

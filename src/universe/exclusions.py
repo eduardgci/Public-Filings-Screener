@@ -8,12 +8,12 @@ WP-2/WP-2b kickoff's hard rule. If a config key this module needs is
 missing, that is a configuration error to raise loudly, not a default to
 invent here.
 
-WP-2b (D11 revision, 2026-07-08): FMP is gone. Two mechanical changes to
-how these exclusions are detected (NOT to what gets excluded or the D9
-policy itself):
-  - ETF/fund exclusion no longer reads FMP's isEtf/isFund flags. It is now
-    SIC 6726 (already an exclusion category, see reits_bdcs below) PLUS a
-    new filer-history check (new stage `filer_type`): a row with no 10-K/
+WP-2b (D11 revision, 2026-07-08): the pipeline went fully vendor-free.
+Two mechanical changes to how these exclusions are detected (NOT to what
+gets excluded, or to the D9 policy itself):
+  - ETF/fund exclusion uses no vendor flag. It is now SIC 6726 (already an
+    exclusion category, see reits_bdcs below) PLUS a new filer-history
+    check (new stage `filer_type`): a row with no 10-K/
     10-Q filed in the last 18 months is excluded as a non-operating-company
     filer (this is how funds/trusts filing N-CSR/N-Q instead of 10-K/10-Q
     get caught, and it also catches most trusts, per WP-2b spec item 5).
@@ -39,7 +39,7 @@ per WP-2/WP-2b spec):
                         filer: funds/trusts file N-CSR/N-Q instead; WP-2b)
   7. market_cap       - outside config market_cap.floor_usd..ceiling_usd band
                         (now computed from XBRL frames shares x yfinance/Stooq
-                        price, src/market/, rather than FMP's mktCap field)
+                        price, src/market/ — computed, not vendor-supplied)
 
 SIC -> category map (also recorded in methodology.md):
   6000-6499  financials (banks, credit, other depository/non-depository institutions)
@@ -147,7 +147,7 @@ class UniverseRow:
     row passes through each stage) — the pipeline is a straight-line pass
     over a list of these, one stage at a time, per the documented order.
 
-    WP-2b changes: `is_etf`/`is_fund`/`is_adr` (FMP flags) are gone.
+    WP-2b: no `is_etf`/`is_fund`/`is_adr` vendor flags are consulted.
     `files_20f_or_40f` stays (now the sole ADR/FPI signal). New:
     `has_recent_operating_filing` (filer_type stage input) and
     `is_multi_class_shares` (surfaced from src/market/shares.py, not a
@@ -284,11 +284,11 @@ def run_pre_market_exclusions(
     funnel.append(FunnelStage(stage="starting_universe", excluded_this_stage=0, remaining_after_stage=remaining))
 
     # --- Stage 1: exchange + common-stock-only -------------------------------
-    # WP-2b: FMP's isEtf/isFund flags are gone. ETF/fund exclusion is now
+    # WP-2b: no vendor ETF/fund flag is consulted. ETF/fund exclusion is now
     # handled by SIC 6726 (stage 3, reits_bdcs, unchanged) PLUS the new
     # filer_type stage below (stage 6) — not here. This stage keeps only
     # the exchange check and the ticker-class heuristic (units/warrants/
-    # preferreds), neither of which ever depended on FMP.
+    # preferreds), neither of which depends on a vendor.
     newly = 0
     for row in rows:
         if row.excluded:
@@ -372,7 +372,7 @@ def run_pre_market_exclusions(
 
     # --- Stage 5: ADRs/FPIs ---------------------------------------------------
     # WP-2b: 20-F/40-F EDGAR filing history is now the SOLE mechanism (the
-    # FMP isAdr-flag path is gone — see LIMITATIONS.md for the precision
+    # 20-F/40-F history is the sole signal — see LIMITATIONS.md for the precision
     # change this implies).
     newly = 0
     if exclusions_cfg["adrs_fpis"]:
@@ -385,7 +385,7 @@ def run_pre_market_exclusions(
     record_stage("adrs_fpis", newly)
 
     # --- Stage 6: filer-type (non-operating-company filer exclusion, WP-2b) ---
-    # Replaces FMP's isEtf/isFund flags. A row with no 10-K/10-K-A/10-Q/
+    # Stands in for a vendor fund flag. A row with no 10-K/10-K-A/10-Q/
     # 10-Q-A filed in the last FILER_HISTORY_LOOKBACK_MONTHS months is
     # treated as a fund/trust (which file N-CSR/N-Q instead) rather than an
     # operating company, and excluded. `has_recent_operating_filing` is set

@@ -1,5 +1,5 @@
 """Price fetch: yfinance batch download primary, Stooq CSV per-name fallback
-(methodology.md WP-2b item 3, replacing FMP's price/market-cap field).
+(methodology.md WP-2b item 3): the price source for market cap.
 
 Fetch ONLY for names that already survived the exchange/SIC/filer-type
 filters (spec item 3's "never price the full ~7,000-name list") — callers
