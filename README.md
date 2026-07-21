@@ -83,79 +83,234 @@ it — see `output/dq/<TICKER>.md` for the per-name data-quality report and
   whoever runs it, and every dial lives in one config file so that
   judgment is easy to see and change.
 
-## How to reproduce
+## How to run it
 
-Requires Python 3.11 or newer (3.12 and 3.13 also work).
+**Never used a terminal before? This section assumes nothing.** Follow it
+top to bottom and you'll get a spreadsheet of results. If you're already
+comfortable with Python, skip to the [Command reference](#command-reference).
+
+### What you'll need
+
+- A Mac or Windows PC
+- An internet connection
+- About 20 minutes of setup, then a couple of hours where the computer
+  works on its own and you can walk away
+- **No accounts, no API keys, no payment.** Everything this uses is free
+  and public.
+
+### Step 1 — Install Python (one time)
+
+Python is the language this tool is written in. Your computer probably
+doesn't have the right version yet.
+
+Go to **[python.org/downloads](https://www.python.org/downloads/)** and
+click the big yellow download button. Open the file it downloads and click
+through the installer.
+
+> **Windows users:** on the first installer screen, tick the box that says
+> **"Add python.exe to PATH"** before clicking Install. It's easy to miss
+> and things won't work without it.
+
+### Step 2 — Download this project
+
+At the top of this page, click the green **Code** button, then **Download
+ZIP**. Once it downloads, double-click the ZIP to unpack it, and drag the
+resulting folder somewhere you'll find it again — your Desktop is fine.
+
+### Step 3 — Open a terminal in that folder
+
+A terminal is a window where you type commands instead of clicking.
+
+**On a Mac:** open the Terminal app (press `Cmd + Space`, type "Terminal",
+press Enter). Type `cd ` — that's c, d, and a space — then drag the project
+folder from Finder onto the Terminal window. It'll fill in the path. Press
+Enter.
+
+**On Windows:** open the project folder in File Explorer, click once in the
+address bar at the top (the part showing the folder path), type
+`powershell`, and press Enter.
+
+You should now see a window with the project folder's name in it. Every
+command below gets typed here, one at a time, pressing Enter after each.
+
+### Step 4 — Install what the tool needs (one time)
+
+Copy and paste these one at a time.
+
+**Mac:**
 
 ```bash
-python3 -m venv .venv          # or python3.11 / python3.12 explicitly
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# edit .env: set EDGAR_USER_AGENT="Your Name your.email@example.com"
 ```
 
-**No other keys are required.** `.env` needs only `EDGAR_USER_AGENT` — SEC
-requires every requester to declare one (see
-https://www.sec.gov/os/webmaster-faq#developers); the client refuses to
-run without it (fail loud, not silent). The rest of the pipeline runs on
-SEC's own public endpoints plus yfinance/Stooq, neither of which needs an
-account.
+**Windows:**
 
-Run the stages in order (each reads the previous stage's frozen output; no
-step re-fetches unless told to). A full first run takes a while — the
-universe is rebuilt from scratch and the client self-throttles to 8
-requests/second to stay inside SEC's fair-access limits. To confirm your
-setup works before committing to that, run the metrics stage against a
-handful of names first: `python3 -m src.metrics.build --live --limit 25`.
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+The last one prints a lot of text for a minute. That's normal.
+
+After the second command, your prompt should show `(.venv)` at the start of
+the line. That means you're set up correctly. **You'll need to run that
+activate line every time you open a new terminal window** — it's the single
+most common thing people forget.
+
+### Step 5 — Tell the SEC who you are (one time)
+
+The SEC requires anyone downloading their data to identify themselves. It's
+not an account or a signup — just a name and email sent along with each
+request, so they can contact you if your program misbehaves.
+
+Run this, with your own name and email in place of the example:
+
+**Mac:**
 
 ```bash
-python3 -m src.universe.build               # SEC universe -> universe.csv (needs network)
-python3 -m src.metrics.build --live         # fetch + stitch fundamentals (needs network; see note below)
-python3 -m src.screen.run                   # gates + funnel + composite + sensitivity (offline)
-python3 -m src.report.top10_summary         # top-N numbers table -> output/top10_numbers_<date>.xlsx (offline)
+echo 'EDGAR_USER_AGENT="Jane Doe jane@example.com"' > .env
 ```
 
-- `src.universe.build` — assembles the base list of SEC-listed common
-  stock, applies exclusions (financials, REITs/BDCs, SPACs, ADR/FPIs,
-  non-operating filers), and prices survivors to apply the configured cap
-  band. Writes `data/processed/universe.csv`,
-  `output/universe_funnel_summary.txt`, `output/universe_config_snapshot.yaml`.
-- `src.metrics.build` — for every universe survivor, stitches TTM
-  fundamentals with full provenance and computes every configured metric
-  (including revenue growth). Writes `data/processed/metrics.csv`, one
-  `output/dq/<TICKER>.md` per name, `output/metrics_run_summary.txt`.
-  Useful flags: `--tickers FIZZ,SMPL`, `--limit N`, `--config <path>`.
-- `src.screen.run` — applies the configured gates and composite score to
-  the frozen `metrics.csv` (no network). Writes
-  `data/processed/screen_results.csv`, `output/funnel_<date>.md`,
-  `output/sensitivity_<date>.md`.
-- `src.report.top10_summary` — the numbers-only deliverable: top N by
-  `composite_rank`, nothing judged. Writes `output/top10_numbers_<date>.xlsx`.
-  Flags: `--top-n N`, `--out-xlsx <path>`.
+**Windows:**
 
-Optional reconciliation harness (prints computed TTM figures next to a
-blank for hand-entry against the actual filing — never fills the value
-itself; useful for spot-checking the pipeline against a few real names):
+```powershell
+'EDGAR_USER_AGENT="Jane Doe jane@example.com"' | Out-File -Encoding utf8 .env
+```
+
+That's the only configuration this tool needs.
+
+### Step 6 — Run the screener
+
+Four commands, in this order. Each one has to finish before you start the
+next.
+
+```bash
+python3 -m src.universe.build
+python3 -m src.metrics.build --live
+python3 -m src.screen.run
+python3 -m src.report.top10_summary
+```
+
+> **Windows users:** type `python` instead of `python3` in every command.
+
+What each one does, in plain terms:
+
+| Command | What it's doing | How long |
+|---|---|---|
+| `universe.build` | Gets the list of every company on US exchanges, throws out banks, REITs, shell companies and foreign filers, then keeps the ones in your target size range | 30–60 min |
+| `metrics.build --live` | Downloads each surviving company's actual SEC filings and calculates its financials | 1–2 hours |
+| `screen.run` | Applies the quality and value filters, ranks whatever survives | under a minute |
+| `top10_summary` | Writes your results to a spreadsheet | seconds |
+
+The first two are slow because the tool deliberately limits itself to 8
+requests per second to stay within the SEC's fair-use rules. It'll print
+progress as it goes. You can leave it running and do something else — just
+don't close the terminal window.
+
+**Want to check your setup before committing to the long version?** Run
+`python3 -m src.metrics.build --live --limit 25` first. It does the same
+thing for only 25 companies and finishes in a couple of minutes. If that
+works, the full run will too.
+
+### Step 7 — Look at your results
+
+Open the `output` folder inside the project. You'll find:
+
+- **`top10_numbers_<date>.xlsx`** — the main thing. Open it in Excel or
+  Numbers. Ten companies, ranked, with their key figures.
+- `funnel_<date>.md` — how many companies got eliminated at each step
+- `dq/` — one file per company explaining any figure that couldn't be
+  calculated cleanly
+
+In the spreadsheet, pay attention to the **"Integrity flags"** column. A
+flag means the pipeline noticed something odd about that company's numbers
+and you should check the actual filing before believing the figure. See
+[Integrity flags](#integrity-flags) for what each one means.
+
+**Then read the [Limitations](#limitations) section.** Clearing every filter
+does not make a company a good investment — it means its published numbers
+passed some arithmetic tests. The list is a starting point for research,
+nothing more.
+
+### Running it again later
+
+Data goes stale — prices change daily, filings land quarterly. To refresh,
+open a terminal in the project folder and run:
+
+```bash
+source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python3 -m src.universe.build
+python3 -m src.metrics.build --live
+python3 -m src.screen.run
+python3 -m src.report.top10_summary
+```
+
+Monthly is a reasonable rhythm.
+
+### If something goes wrong
+
+| What you see | What it means |
+|---|---|
+| `command not found: python3` | Python isn't installed, or on Windows you missed the "Add to PATH" checkbox. Reinstall from Step 1. |
+| `No module named 'openpyxl'` (or any module) | You forgot to activate. Run the activate line from Step 4 and try again. |
+| `No module named 'src'` | You're in the wrong folder. Your terminal needs to be in the project folder itself — the one containing `README.md`. |
+| Everything runs but you get **0 survivors** | You most likely left `--live` off the `metrics.build` command. It won't download anything without it. |
+| `EDGAR_USER_AGENT` error | Step 5 didn't take. Re-run it, and check the quote marks copied over correctly. |
+| It seems frozen | It probably isn't. The first two steps take hours and can go quiet for stretches. Leave it. |
+
+### Command reference
+
+For anyone who'd rather skip the walkthrough. Requires Python 3.11+.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+echo 'EDGAR_USER_AGENT="Your Name you@example.com"' > .env
+
+python3 -m src.universe.build               # SEC universe -> universe.csv (network)
+python3 -m src.metrics.build --live         # fetch + stitch fundamentals (network)
+python3 -m src.screen.run                   # gates + composite + sensitivity (offline)
+python3 -m src.report.top10_summary         # top-N xlsx (offline)
+```
+
+- `src.universe.build` — base list of SEC-listed common stock, exclusions
+  (financials, REITs/BDCs, SPACs, ADR/FPIs, non-operating filers), then
+  prices survivors to apply the cap band. Writes
+  `data/processed/universe.csv`, `output/universe_funnel_summary.txt`,
+  `output/universe_config_snapshot.yaml`.
+- `src.metrics.build` — stitches TTM fundamentals with full provenance and
+  computes every configured metric. Writes `data/processed/metrics.csv`,
+  `output/dq/<TICKER>.md`, `output/metrics_run_summary.txt`. Flags:
+  `--tickers FIZZ,SMPL`, `--limit N`, `--config <path>`.
+- `src.screen.run` — gates + composite over the frozen `metrics.csv`, no
+  network. Writes `data/processed/screen_results.csv`,
+  `output/funnel_<date>.md`, `output/sensitivity_<date>.md`.
+- `src.report.top10_summary` — top N by `composite_rank`, nothing judged.
+  Writes `output/top10_numbers_<date>.xlsx`. Flags: `--top-n N`,
+  `--out-xlsx <path>`.
+
+Only `EDGAR_USER_AGENT` is required — SEC mandates a declared User-Agent
+(see https://www.sec.gov/os/webmaster-faq#developers) and the client
+refuses to run without one. Everything else runs on SEC's public endpoints
+plus yfinance/Stooq, neither of which needs an account.
+
+**`--live` is required on a first run.** `src.metrics.build` is cache-first:
+it reads previously downloaded filings from `data/raw/` and will not touch
+the network without `--live`. On a fresh clone that cache is empty, so
+without the flag the run "succeeds" while resolving nothing (every name
+reports `companyfacts unavailable (cache miss)`) and every later stage
+yields zero survivors. Later runs can drop it to reuse the cache.
+
+Optional reconciliation harness — prints computed TTM figures beside a
+blank for hand-entry against the actual filing, never filling the value
+itself:
 
 ```bash
 python3 -m src.metrics.reconcile --tickers FIZZ,SMPL,HAIN,DEMO,CALM --live
 ```
-
-**Important — `--live` on a first run.** `src.metrics.build` is cache-first
-by design: it reads previously downloaded filings from `data/raw/` and will
-*not* hit the network unless you pass `--live`. On a fresh clone that cache
-is empty, so **your first `src.metrics.build` must include `--live`**:
-
-```bash
-python3 -m src.metrics.build --live
-```
-
-Without it the run completes "successfully" but resolves nothing (every
-name reports `companyfacts unavailable (cache miss)`), and every later
-stage yields zero survivors. Later runs can drop `--live` to re-use the
-cache. Expect the first live run to take a while — the pipeline
-self-throttles to 8 requests/second to respect SEC's fair-access limits.
 
 **Runtime note:** the full pipeline has been verified end-to-end from a
 fresh clone against live SEC/yfinance endpoints. The test suite itself runs
@@ -164,6 +319,10 @@ mechanics, not live data shapes — see `LIMITATIONS.md` for what that
 distinction does and doesn't guarantee.
 
 ### Tests
+
+*Optional — you don't need this to run the screener.* It's here so you can
+confirm the code works correctly on your machine before trusting its
+output.
 
 ```bash
 python3 -m pytest -q
@@ -176,8 +335,9 @@ on your `PATH`.)
 
 Runs fully offline against synthetic fixtures (`tests/fixtures/`,
 `tests/fixtures_ttm.py` — hand-built to match documented response shapes,
-never recorded from live calls; see `tests/fixtures/README.md`). 296
-tests, all green as of this writing.
+never recorded from live calls; see `tests/fixtures/README.md`). 344
+tests; the badge at the top of this page shows whether they currently pass
+on Python 3.11, 3.12 and 3.13.
 
 ### Integrity flags
 
