@@ -34,8 +34,19 @@ gross_margin:
 # Cheapness ranking itself is the composite score's job, not this gate's.
 valuation:
   pe_max: 25
+  # D5 AMENDED (Jul 8, post-reconciliation, Eduard): the gate itself reads
+  # `trailing_pe_mcap` (market_cap / TTM GAAP net income, share-count-
+  # consistent) — see src/screen/gates.py::gate_valuation_pe. It does NOT
+  # read the EPS-based ratio described by pe_basis/eps_definition below;
+  # EPS-based P/E drifts ±5%+ under buybacks (the SMPL case) and was
+  # rejected as a gate input for exactly that reason.
+  gate_metric: trailing_pe_mcap
+  # pe_basis/eps_definition describe `trailing_pe` (the EPS-based figure),
+  # which metrics.csv retains only as a cross-check column — it is not
+  # consumed by the gate. Kept here for schema/test stability, not because
+  # changing either value would change gating behavior.
   pe_basis: trailing
-  eps_definition: gaap_diluted_ttm   # D5: quarter-stitched GAAP diluted TTM EPS
+  eps_definition: gaap_diluted_ttm   # quarter-stitched GAAP diluted TTM EPS
   # No adjustments at screen stage. Normalization happens only in Phase 3
   # hand-audit (screen on GAAP, audit on normalized).
   adjustments_at_screen_stage: false
