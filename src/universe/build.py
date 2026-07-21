@@ -27,6 +27,7 @@ and numeric bound comes from config/thresholds.yaml via src.config.load_threshol
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from datetime import date, timedelta
@@ -271,7 +272,19 @@ def write_funnel_summary(text: str, path: Path = FUNNEL_SUMMARY_PATH) -> None:
     path.write_text(text + "\n", encoding="utf-8")
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    # Every other stage accepts --config; this one has to as well, or a run
+    # driven by an alternate config file would silently assemble its universe
+    # from the DEFAULT thresholds while the later stages used the custom one
+    # — producing a coherent-looking result built on mismatched dials.
+    ap = argparse.ArgumentParser(
+        description="Build the SEC universe: exclusions + cap band -> universe.csv.")
+    ap.add_argument("--config", default=None,
+                    help="path to thresholds.yaml (default: repo config)")
+    ap.add_argument("--limit", type=int, default=None,
+                    help="stop after N base-universe rows (smoke-testing only)")
+    args = ap.parse_args(argv)
+
     try:
         user_agent = get_edgar_user_agent()
         exchange_client = ExchangeClient(user_agent=user_agent)
@@ -281,7 +294,8 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    config = load_thresholds()
+    config = load_thresholds(args.config)
+    config_path = Path(args.config) if args.config else THRESHOLDS_PATH
     fetch_date = today_utc()
     price_batch_source = YfinanceBatchSource(as_of=fetch_date)
     price_fallback_source = StooqSource()
@@ -295,6 +309,7 @@ def main() -> int:
         price_fallback_source,
         config,
         fetch_date=fetch_date,
+        limit=args.limit,
         price_cache_path=REPO_ROOT / "data" / "raw" / "prices" / f"prices_{fetch_date.isoformat()}.json",
     )
 
@@ -306,7 +321,7 @@ def main() -> int:
     print(summary_text)
     write_funnel_summary(summary_text)
 
-    snapshot_path = snapshot_config(THRESHOLDS_PATH, OUTPUT_DIR, run_label="universe")
+    snapshot_path = snapshot_config(config_path, OUTPUT_DIR, run_label="universe")
     print(f"\nConfig snapshot: {snapshot_path}")
 
     survivors = sum(1 for r in rows if not r.excluded)

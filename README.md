@@ -281,7 +281,8 @@ python3 -m src.report.top10_summary         # top-N xlsx (offline)
   (financials, REITs/BDCs, SPACs, ADR/FPIs, non-operating filers), then
   prices survivors to apply the cap band. Writes
   `data/processed/universe.csv`, `output/universe_funnel_summary.txt`,
-  `output/universe_config_snapshot.yaml`.
+  `output/universe_config_snapshot.yaml`. Flags: `--config <path>`,
+  `--limit N`.
 - `src.metrics.build` — stitches TTM fundamentals with full provenance and
   computes every configured metric. Writes `data/processed/metrics.csv`,
   `output/dq/<TICKER>.md`, `output/metrics_run_summary.txt`. Flags:
@@ -342,7 +343,7 @@ on your `PATH`.)
 
 Runs fully offline against synthetic fixtures (`tests/fixtures/`,
 `tests/fixtures_ttm.py` — hand-built to match documented response shapes,
-never recorded from live calls; see `tests/fixtures/README.md`). 344
+never recorded from live calls; see `tests/fixtures/README.md`). 360
 tests; the badge at the top of this page shows whether they currently pass
 on Python 3.11, 3.12 and 3.13.
 
@@ -462,13 +463,23 @@ results stay traceable to the exact dials used. Thresholds are never chosen
 or modified by automated tooling — edit the file yourself to change what
 counts as a survivor.
 
-To keep several setups side by side, copy the file and pass it explicitly:
+To keep several setups side by side, copy the file and pass it to **every**
+stage — all four accept `--config`:
 
 ```bash
 cp config/thresholds.yaml config/midcap.yaml
 # edit config/midcap.yaml
-python3 -m src.screen.run --config config/midcap.yaml
+
+python3 -m src.universe.build  --config config/midcap.yaml
+python3 -m src.metrics.build   --config config/midcap.yaml --live
+python3 -m src.screen.run      --config config/midcap.yaml
+python3 -m src.report.top10_summary
 ```
+
+Passing it to only some stages would build the universe from one set of
+dials and screen it with another — a result that looks coherent but isn't.
+Each stage writes its own `output/*_config_snapshot.yaml` so you can check
+afterwards which dials each one actually used.
 
 ## Limitations
 
