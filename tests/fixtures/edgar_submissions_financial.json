@@ -1,0 +1,11 @@
+{
+  "cik": 9999999901,
+  "sic": "6022",
+  "sicDescription": "State commercial banks",
+  "filings": {
+    "recent": {
+      "form": ["10-K", "10-Q", "10-Q"],
+      "filingDate": ["2026-03-01", "2025-11-01", "2025-08-01"]
+    }
+  }
+}

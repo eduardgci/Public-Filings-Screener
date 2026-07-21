@@ -1,0 +1,48 @@
+{
+  "taxonomy": "dei",
+  "tag": "EntityCommonStockSharesOutstanding",
+  "ccp": "CY2026Q1I",
+  "uom": "shares",
+  "pts": 3,
+  "data": [
+    {
+      "accn": "0001999999-26-000010",
+      "cik": 9999999910,
+      "entityName": "Synthetic Small Cap Co",
+      "loc": "US-CA",
+      "start": null,
+      "end": "2026-01-20",
+      "val": 25000000,
+      "fy": 2026,
+      "fp": "Q1",
+      "form": "10-Q",
+      "filed": "2026-02-05"
+    },
+    {
+      "accn": "0001999999-26-000011",
+      "cik": 9999999912,
+      "entityName": "Synthetic Dual Class A Co",
+      "loc": "US-NY",
+      "start": null,
+      "end": "2026-01-25",
+      "val": 8000000,
+      "fy": 2026,
+      "fp": "Q1",
+      "form": "10-Q",
+      "filed": "2026-02-10"
+    },
+    {
+      "accn": "0001999999-26-000012",
+      "cik": 9999999912,
+      "entityName": "Synthetic Dual Class A Co",
+      "loc": "US-NY",
+      "start": null,
+      "end": "2026-01-25",
+      "val": 2000000,
+      "fy": 2026,
+      "fp": "Q1",
+      "form": "10-Q",
+      "filed": "2026-02-10"
+    }
+  ]
+}

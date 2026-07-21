@@ -1,0 +1,11 @@
+{
+  "fields": ["cik", "name", "ticker", "exchange"],
+  "data": [
+    [9999999910, "Synthetic Small Cap Co", "SYNSC", "Nasdaq"],
+    [9999999911, "Synthetic OTC Co", "SYNOTC", "OTC"],
+    [9999999912, "Synthetic Dual Class A Co", "SYNDCA", "NYSE"],
+    [9999999912, "Synthetic Dual Class A Co", "SYNDCB", "NYSE"],
+    [9999999913, "Synthetic Warrant Holdings", "SYNWT.WS", "Nasdaq"],
+    [9999999914, "Synthetic No-Exchange Co", "SYNNOEX", ""]
+  ]
+}

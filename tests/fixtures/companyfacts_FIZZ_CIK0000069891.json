@@ -1,0 +1,41 @@
+{
+  "cik": 69891,
+  "entityName": "National Beverage Corp.",
+  "facts": {
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "description": "Amount of revenue recognized from goods sold, services rendered, insurance premiums, or other activities that constitute an earning process.",
+        "units": {
+          "USD": [
+            {"start": "2022-05-01", "end": "2023-04-29", "val": 1172932000, "accn": "0001437749-23-018790", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2023-06-28", "frame": "CY2022"},
+            {"start": "2023-04-30", "end": "2024-04-27", "val": 1191694000, "accn": "0001437749-24-021311", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2024-06-26", "frame": "CY2023"},
+            {"start": "2024-04-28", "end": "2025-05-03", "val": 1201354000, "accn": "0001437749-25-022007", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2025-07-02", "frame": "CY2024"}
+          ]
+        }
+      },
+      "GrossProfit": {
+        "label": "Gross Profit",
+        "description": "Aggregate revenue less cost of goods and services sold or operating expenses directly attributable to the revenue generation activity.",
+        "units": {
+          "USD": [
+            {"start": "2022-05-01", "end": "2023-04-29", "val": 396789000, "accn": "0001437749-23-018790", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2023-06-28", "frame": "CY2022"},
+            {"start": "2023-04-30", "end": "2024-04-27", "val": 428451000, "accn": "0001437749-24-021311", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2024-06-26", "frame": "CY2023"},
+            {"start": "2024-04-28", "end": "2025-05-03", "val": 443941000, "accn": "0001437749-25-022007", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2025-07-02", "frame": "CY2024"}
+          ]
+        }
+      },
+      "EarningsPerShareDiluted": {
+        "label": "Earnings Per Share, Diluted",
+        "description": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period.",
+        "units": {
+          "USD/shares": [
+            {"start": "2022-05-01", "end": "2023-04-29", "val": 1.52, "accn": "0001437749-23-018790", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2023-06-28", "frame": "CY2022"},
+            {"start": "2023-04-30", "end": "2024-04-27", "val": 1.89, "accn": "0001437749-24-021311", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2024-06-26", "frame": "CY2023"},
+            {"start": "2024-04-28", "end": "2025-05-03", "val": 1.99, "accn": "0001437749-25-022007", "fy": 2025, "fp": "FY", "form": "10-K", "filed": "2025-07-02", "frame": "CY2024"}
+          ]
+        }
+      }
+    }
+  }
+}

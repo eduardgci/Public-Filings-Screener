@@ -1,0 +1,11 @@
+{
+  "cik": 9999999915,
+  "sic": "6792",
+  "sicDescription": "Oil royalty traders",
+  "filings": {
+    "recent": {
+      "form": ["8-K", "8-K"],
+      "filingDate": ["2026-04-01", "2025-10-01"]
+    }
+  }
+}

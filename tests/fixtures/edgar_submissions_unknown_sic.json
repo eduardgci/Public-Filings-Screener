@@ -1,0 +1,11 @@
+{
+  "cik": 9999999903,
+  "sic": "",
+  "sicDescription": "",
+  "filings": {
+    "recent": {
+      "form": ["S-1"],
+      "filingDate": ["2026-06-01"]
+    }
+  }
+}

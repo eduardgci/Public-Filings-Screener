@@ -1,0 +1,131 @@
+# Project 11 — Small-Cap Quality-Value Screen
+# Threshold configuration. Every value below is a frozen v1 default from the
+# Decisions Register (BUILD_PLAN.md §1, D1-D9), locked 2026-07-08.
+# These are DIALS, not code. Do not hardcode thresholds anywhere else in src/ —
+# always read them from this file (or an explicit config variant) so every run
+# is reproducible and re-tuning is visible/disclosable (no-backfitting rule).
+#
+# Every pipeline run must copy this file next to its output (see
+# src/report/ — run_config_snapshot) so each result is traceable to the
+# exact dials that produced it.
+
+# --- D1: Market cap band ---------------------------------------------------
+# Under-covered but investable; floor avoids untradeable float.
+market_cap:
+  # YAML 1.1 requires an explicit sign in the exponent (1.0e+8) for these to
+  # parse as floats rather than strings — verified against PyYAML's resolver.
+  floor_usd: 1.0e+8
+  ceiling_usd: 5.0e+8
+
+# --- D2 / D3: Gross margin gate --------------------------------------------
+# Quality floor; consciously excludes distributors/grocers/low-GM retail.
+# No ceiling by design — P/E + FCF gates strip pre-profit high-GM names.
+gross_margin:
+  min: 0.25
+  ceiling: null
+  # D3: fallback when GrossProfit is unfiled — compute Revenue - CostOfRevenue,
+  # carry a data-quality flag on the record. Names where GM cannot be derived
+  # either way are surfaced in the data-quality report, never dropped silently.
+  fallback_when_grossprofit_missing: revenue_minus_cost_of_revenue
+  fallback_flag_field: gm_is_fallback_derived
+
+# --- D4 / D5: Valuation gate ------------------------------------------------
+# Declared in the methods memo as a loose "not-expensive" sanity gate.
+# Cheapness ranking itself is the composite score's job, not this gate's.
+valuation:
+  pe_max: 25
+  pe_basis: trailing
+  eps_definition: gaap_diluted_ttm   # D5: quarter-stitched GAAP diluted TTM EPS
+  # No adjustments at screen stage. Normalization happens only in Phase 3
+  # hand-audit (screen on GAAP, audit on normalized).
+  adjustments_at_screen_stage: false
+
+# --- D6: Negative EPS handling ----------------------------------------------
+# P/E is undefined for negative EPS -> excluded by default (cyclical-trough
+# exclusion accepted for v1). EV/FCF side-door exists as a config flag, OFF.
+negative_eps:
+  action: exclude
+  ev_fcf_sidedoor: false
+
+# --- D7: Cash-flow gate ------------------------------------------------------
+# The "healthy cash flowing" gate.
+fcf_gate:
+  ttm_positive: true
+  lookback_years: 3          # majority-positive window (5 available as a flag)
+  lookback_years_flag_max: 5
+  majority_positive: true
+  cfo_positive: true
+  # Leverage ceiling + interest coverage per addendum; wired in Phase 2 (WP-5),
+  # left explicit here so the schema is stable across WPs.
+  leverage_ceiling_net_debt_ebitda: null
+  interest_coverage_min: null
+
+# --- Screen-stage staleness (WP-5) -------------------------------------------
+# A gate input drawn from a TTM flow (e.g. trailing_pe_mcap's net_income,
+# interest_coverage's interest_expense) whose period_end lags the name's
+# anchor period by more than this many days is treated as UNAVAILABLE for
+# gating, even though metrics.csv holds a computed (but stale-input) number.
+# Same convention/value as src/metrics/dq.py's per-name DQ staleness flag;
+# kept as an independent dial here (src/screen/) so the two can diverge later
+# without cross-editing unrelated modules. See src/screen/data.py::is_flow_stale,
+# src/screen/gates.py::gate_valuation_pe / gate_interest_coverage.
+screen_staleness:
+  flow_stale_days: 120
+
+# --- D9: Universe exclusions -------------------------------------------------
+# Full universe, exclusions on purpose. Applied via SIC codes + EDGAR filing
+# history in src/universe/ (WP-2, extended WP-2b — FMP profile flags removed
+# per D11 revision).
+exclusions:
+  financials: true          # banks/insurers
+  reits_bdcs: true
+  spacs_shells: true
+  adrs_fpis: true            # ADR/FPI exclusion is itself behind this flag;
+                             # sole mechanism as of WP-2b is 20-F/40-F EDGAR
+                             # filing history (FMP isAdr flag removed)
+  filer_type_operating_company: true   # WP-2b: no 10-K/10-Q in last 18mo -> excluded
+                             # (replaces FMP isEtf/isFund flags; SIC 6726 above
+                             # still independently catches most BDCs/inv. offices)
+
+# --- D8: Composite score ------------------------------------------------------
+# Equal weights, rank-normalized. Declared no-information prior.
+# Score orders the audit queue; it never decides (division of labor).
+composite_score:
+  method: rank_normalized
+  weights_equal: true
+  components:
+    - fcf_yield
+    - roic
+    - gm_stability_inverted      # 5-yr sigma of gross margin, inverted
+    - net_leverage_inverted      # net debt / EBITDA, inverted
+  sensitivity:
+    weight_multipliers: [0.5, 2.0]   # +/-2x per-weight sensitivity (Phase 2)
+    dial_nudges:
+      gross_margin_min: [0.20, 0.25, 0.30]
+      pe_max: [20, 25, 30]
+      market_cap_floor_usd: [5.0e+7, 1.0e+8]
+
+# --- Data architecture (D11, REVISED 2026-07-08: fully free stack) -----------
+# Fundamentals always from SEC XBRL companyfacts, never vendor precomputed
+# ratios. FMP removed entirely as of WP-2b — no vendor keys anywhere.
+# Recorded here so config review makes the source-of-truth rule visible.
+data_sources:
+  fundamentals: sec_xbrl_companyfacts
+  exchange_and_base_universe: sec_company_tickers_exchange
+  shares_outstanding: sec_xbrl_frames_dei_cover_page
+  market_layer: [yfinance, stooq]   # yfinance primary (batch), Stooq per-name fallback
+  mcp_connectors_role: chat_qc_only   # repo never depends on them
+
+# --- EDGAR fair-access settings (WP-1 scope) ---------------------------------
+edgar:
+  rate_limit_requests_per_second_max: 8   # stricter than SEC's 10 req/s ceiling
+  cache_dir: data/raw
+  cache_granularity: cik_and_fetch_date   # never re-fetch same CIK same day
+  retry:
+    on_status: [429, 500, 502, 503, 504]
+    max_attempts: 5
+    backoff_base_seconds: 1.0
+    backoff_multiplier: 2.0
+
+config_version: 1
+frozen_date: "2026-07-08"

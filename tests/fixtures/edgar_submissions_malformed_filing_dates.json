@@ -1,0 +1,11 @@
+{
+  "cik": 9999999916,
+  "sic": "7372",
+  "sicDescription": "Prepackaged software",
+  "filings": {
+    "recent": {
+      "form": ["10-K", "8-K"],
+      "filingDate": ["2026-01-10"]
+    }
+  }
+}

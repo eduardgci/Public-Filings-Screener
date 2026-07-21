@@ -1,0 +1,11 @@
+{
+  "cik": 9999999902,
+  "sic": "3674",
+  "sicDescription": "Semiconductors & related devices",
+  "filings": {
+    "recent": {
+      "form": ["20-F", "6-K", "6-K"],
+      "filingDate": ["2026-03-01", "2025-11-01", "2025-08-01"]
+    }
+  }
+}

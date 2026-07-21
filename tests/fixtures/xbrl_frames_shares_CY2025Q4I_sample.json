@@ -1,0 +1,22 @@
+{
+  "taxonomy": "dei",
+  "tag": "EntityCommonStockSharesOutstanding",
+  "ccp": "CY2025Q4I",
+  "uom": "shares",
+  "pts": 1,
+  "data": [
+    {
+      "accn": "0001999999-25-000099",
+      "cik": 9999999913,
+      "entityName": "Synthetic Warrant Holdings",
+      "loc": "US-TX",
+      "start": null,
+      "end": "2025-10-15",
+      "val": 12000000,
+      "fy": 2025,
+      "fp": "Q4",
+      "form": "10-K",
+      "filed": "2025-11-01"
+    }
+  ]
+}

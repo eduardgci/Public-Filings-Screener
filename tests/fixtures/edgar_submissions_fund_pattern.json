@@ -1,0 +1,11 @@
+{
+  "cik": 9999999911,
+  "sic": "6726",
+  "sicDescription": "Investment offices, n.e.c.",
+  "filings": {
+    "recent": {
+      "form": ["N-CSR", "N-CSR", "N-Q", "10-K"],
+      "filingDate": ["2026-06-01", "2025-12-01", "2025-09-01", "2023-11-15"]
+    }
+  }
+}
