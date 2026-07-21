@@ -192,9 +192,9 @@ problem and records them per name in `screen_results.csv`
 | `implausible_pe` | Positive P/E under 3x — usually a one-time gain or a bad stitch, not a bargain |
 | `tax_benefit_earnings` | Net income exceeds pretax income, so earnings are tax-driven |
 | `negative_equity` | Negative book equity; ROIC's denominator is unreliable |
-| `dual_class_mcap` | Multiple listed share classes, so market cap depends on summing them correctly |
+| `dual_class_mcap` | Multiple listed share classes, so market cap depends on summing them correctly. **Under-reports** — see `LIMITATIONS.md` |
 | `thin_revenue` | TTM revenue at or near zero — possibly a non-operating instrument |
-| `pending_ma` | Merger filings in recent history; price may be pinned to a deal |
+| `pending_ma` | A merger proxy (DEFM14A/PREM14A) filed in the last 400 days; price may be pinned to a deal |
 | `proxy_data_present` | Payload contained non-statement XBRL (filtered out, but worth verifying) |
 
 **Flags never exclude a name** — they don't affect gate outcomes or rank.

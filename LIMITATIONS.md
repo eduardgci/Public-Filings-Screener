@@ -160,9 +160,27 @@ flagged**, per name, in `screen_results.csv`'s `integrity_flags` /
 | Proxy-statement data pollution | A DEF 14A pay-versus-performance XBRL fact leaks into the TTM net-income stitch, fabricating an unrealistically low P/E | **Fixed.** Fact extraction is restricted to 10-K/10-Q and amendments (`src/fundamentals/ttm.py`), so non-statement XBRL can no longer enter a metric. Payloads that contained such facts still raise `proxy_data_present` as an advisory |
 | Tax-line P/E manufacture | A one-time tax benefit or valuation-allowance release creates an illusory single-digit P/E | Flagged `tax_benefit_earnings` when TTM net income exceeds pretax income |
 | Implausible ratios | An impossible gross margin or a near-zero P/E indicates a broken input rather than a cheap company | Flagged `implausible_gm` / `implausible_pe` |
-| Dual-class market-cap error | Market cap depends on summing every listed share class; getting it wrong understates cap and overstates cheapness | Flagged `dual_class_mcap` when the issuer has multiple classes |
+| Dual-class market-cap error | Market cap depends on summing every listed share class; getting it wrong understates cap and overstates cheapness | Flag `dual_class_mcap` is wired, but **its upstream signal rarely fires** — see the note below |
 | Non-operating instrument scored as an operating company | A contingent-value right or similar security with no real revenue passes gates on garbage inputs | Flagged `thin_revenue` when TTM revenue is at or near zero |
-| Pending M&A | A name under a signed cash-merger agreement trades at deal price; the "discount" is deal risk, not mispricing | Flagged `pending_ma` when merger forms (S-4, DEFM14A, PREM14A) appear in recent EDGAR history |
+| Pending M&A | A name under a signed cash-merger agreement trades at deal price; the "discount" is deal risk, not mispricing | Flagged `pending_ma` when a **merger proxy** (DEFM14A/PREM14A/DEFM14C/PREM14C) was filed in the last 400 days |
+
+**Known weakness — `dual_class_mcap` under-reports.** The flag reads
+`is_multi_class_shares` from `universe.csv`, which is set when the SEC XBRL
+frames endpoint returns more than one cover-page shares fact for a CIK. In
+practice that endpoint returns a single fact per entity, so on a full run
+this flag fires on essentially nothing even though genuine dual-class
+issuers are certainly present in the universe. Detecting them reliably
+would require per-issuer `companyfacts` inspection of each share class
+rather than the batch frames call. Treat the *absence* of this flag as
+carrying no information at all.
+
+**`pending_ma` is target-side only.** It looks for merger *proxies* —
+the company asking its own shareholders to approve a merger. S-4 is
+deliberately excluded: it registers deal consideration and is normally
+filed by the acquirer, whose price is not deal-pinned. Including S-4
+flagged roughly 29% of survivors, mostly identifying buyers rather than
+targets. The 400-day window matters too: `filings.recent` can reach back
+years, so an unbounded check keeps firing on deals that closed long ago.
 
 **Flags never exclude a name.** They do not change gate outcomes, the
 composite score, or rank. This is deliberate: every check above is a

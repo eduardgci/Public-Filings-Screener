@@ -142,13 +142,53 @@ def test_single_class_row_is_not_flagged():
 
 # --- pending M&A -----------------------------------------------------------
 
-def test_merger_forms_are_flagged():
-    for form in ("S-4", "DEFM14A", "PREM14A"):
+def test_merger_proxy_forms_are_flagged():
+    for form in ("DEFM14A", "PREM14A", "DEFM14C", "PREM14C"):
         assert "pending_ma" in I.check_merger_history(["10-K", form]).flags, form
+
+
+def test_s4_is_not_flagged():
+    """S-4 registers deal consideration, so it is normally filed by the
+    ACQUIRER — whose own price is not deal-pinned. Including it flagged ~29%
+    of survivors, mostly buyers, which is the opposite of the intent."""
+    assert I.check_merger_history(["10-K", "S-4", "S-4/A"]).clean
 
 
 def test_ordinary_filing_history_is_not_flagged():
     assert I.check_merger_history(["10-K", "10-Q", "8-K", "DEF 14A"]).clean
+
+
+def test_stale_merger_proxy_outside_window_is_not_flagged():
+    """`filings.recent` can span years for a busy filer. Without a date
+    bound a long-closed deal fires forever."""
+    from datetime import date
+    forms = ["10-K", "DEFM14A"]
+    dates = ["2026-01-01", "2020-01-01"]
+    assert I.check_merger_history(forms, dates, as_of=date(2026, 7, 21)).clean
+
+
+def test_recent_merger_proxy_inside_window_is_flagged():
+    from datetime import date
+    forms = ["10-K", "DEFM14A"]
+    dates = ["2026-01-01", "2026-06-01"]
+    r = I.check_merger_history(forms, dates, as_of=date(2026, 7, 21))
+    assert "pending_ma" in r.flags
+    assert "400d" in r.notes[0]
+
+
+def test_mismatched_parallel_arrays_fall_back_to_unbounded_check():
+    """SEC occasionally ships form/filingDate arrays of different lengths.
+    Mis-pairing them would be worse than not filtering at all."""
+    from datetime import date
+    r = I.check_merger_history(["10-K", "DEFM14A"], ["2026-01-01"], as_of=date(2026, 7, 21))
+    assert "pending_ma" in r.flags
+
+
+def test_unparseable_date_keeps_the_hit():
+    """A formatting problem must not silently discard a real signal."""
+    from datetime import date
+    r = I.check_merger_history(["DEFM14A"], ["not-a-date"], as_of=date(2026, 7, 21))
+    assert "pending_ma" in r.flags
 
 
 def test_empty_filing_history_is_not_flagged():
@@ -163,7 +203,7 @@ def test_evaluate_merges_every_source():
         metric_set=_metrics(gross_margin_ttm=1.5, trailing_pe_mcap=0.5),
         bundle=_bundle(ni=99.0, pretax=1.0, equity=-1.0, revenue=0.0),
         universe_row={"is_multi_class_shares": "true"},
-        recent_forms=["S-4"],
+        recent_forms=["DEFM14A"],
         non_statement_forms={"DEF 14A": 2},
     )
     for expected in ("implausible_gm", "implausible_pe", "tax_benefit_earnings",
@@ -208,7 +248,7 @@ def test_every_flag_has_a_reader_facing_description():
         metric_set=_metrics(gross_margin_ttm=1.5, trailing_pe_mcap=0.5),
         bundle=_bundle(ni=99.0, pretax=1.0, equity=-1.0, revenue=0.0),
         universe_row={"is_multi_class_shares": "true"},
-        recent_forms=["S-4"],
+        recent_forms=["DEFM14A"],
         non_statement_forms={"DEF 14A": 1},
     ).flags
     for f in emitted:
@@ -252,3 +292,60 @@ def test_check_bundle_tolerates_unresolved_instant():
     bundle.equity = T.InstantValue(None, None, None, None)
     bundle.revenue = T.TTMResult(None, None, None, None, None)
     assert I.check_bundle(bundle).clean
+
+
+# --- submissions cache lookup ----------------------------------------------
+# Regression: the submissions client is configured with
+# cache_dir="data/raw/submissions" and EdgarCache appends its own <kind>
+# directory, so real files land at data/raw/submissions/submissions/.
+# An earlier revision globbed only data/raw/submissions/ and therefore never
+# found a single file -- pending_ma could never fire on a real run.
+
+import json
+
+
+def _write_submission(dirpath, cik10, forms, date="2026-07-08"):
+    dirpath.mkdir(parents=True, exist_ok=True)
+    (dirpath / f"{cik10}__{date}.json").write_text(
+        json.dumps({"filings": {"recent": {"form": forms}}}), encoding="utf-8"
+    )
+
+
+def test_recent_forms_found_in_nested_cache_layout(tmp_path):
+    """The layout the pipeline actually produces."""
+    _write_submission(tmp_path / "submissions" / "submissions", "0000320193", ["10-K", "DEFM14A"])
+    forms = I.load_cached_recent_forms("320193", cache_dir=tmp_path)
+    assert forms == ["10-K", "DEFM14A"]
+    assert "pending_ma" in I.check_merger_history(forms).flags
+
+
+def test_recent_forms_found_in_flat_cache_layout(tmp_path):
+    _write_submission(tmp_path / "submissions", "0000320193", ["10-K"])
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) == ["10-K"]
+
+
+def test_cik_is_zero_padded_before_lookup(tmp_path):
+    """Callers pass CIKs in whatever form metrics.csv holds; the cache keys
+    are always 10-digit zero-padded."""
+    _write_submission(tmp_path / "submissions" / "submissions", "0000320193", ["10-Q"])
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) == ["10-Q"]
+    assert I.load_cached_recent_forms("0000320193", cache_dir=tmp_path) == ["10-Q"]
+
+
+def test_newest_cached_fetch_date_wins(tmp_path):
+    d = tmp_path / "submissions" / "submissions"
+    _write_submission(d, "0000320193", ["OLD"], date="2026-01-01")
+    _write_submission(d, "0000320193", ["NEW"], date="2026-07-08")
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) == ["NEW"]
+
+
+def test_missing_cache_returns_none_not_an_exception(tmp_path):
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) is None
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path / "nope") is None
+
+
+def test_corrupt_cache_file_returns_none(tmp_path):
+    d = tmp_path / "submissions" / "submissions"
+    d.mkdir(parents=True)
+    (d / "0000320193__2026-07-08.json").write_text("{not json", encoding="utf-8")
+    assert I.load_cached_recent_forms("320193", cache_dir=tmp_path) is None

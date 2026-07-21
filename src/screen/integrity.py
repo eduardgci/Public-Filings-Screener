@@ -61,10 +61,23 @@ GM_MAX_PLAUSIBLE = 1.0      # GM above 100% is arithmetically impossible
 PE_FLOOR_IMPLAUSIBLE = 3.0  # positive P/E under 3x is nearly always an artifact
 THIN_REVENUE_USD = 1_000_000.0  # TTM revenue at/below this is not an operating business
 
-# Forms that indicate a pending or recently-announced business combination.
-# S-4 registers securities issued in a merger; DEFM14A/PREM14A are merger
-# proxies. All are strong signals; none is proof the deal is still live.
-MERGER_FORMS = frozenset({"S-4", "S-4/A", "DEFM14A", "PREM14A"})
+# Forms that indicate this issuer is (or may be) THE TARGET of a business
+# combination — the case where price is pinned to a deal rather than to
+# fundamentals.
+#
+# DEFM14A / PREM14A are merger proxies: the company is asking ITS OWN
+# shareholders to approve a merger. That is the target-side signal.
+#
+# S-4 is deliberately EXCLUDED. An S-4 registers securities issued as deal
+# consideration, so it is normally filed by the ACQUIRER — a company that
+# bought someone else, whose own price is not deal-pinned at all. Including
+# it flagged roughly a third of survivors and mostly identified acquirers,
+# which is the opposite of what this check is for.
+MERGER_FORMS = frozenset({"DEFM14A", "PREM14A", "DEFM14C", "PREM14C"})
+
+# Only filings inside this window count. `filings.recent` reaches back ~1000
+# filings, which for a busy issuer can span years — without a date bound, a
+# deal that closed long ago keeps firing forever.
 MERGER_LOOKBACK_DAYS = 400
 
 FLAG_DESCRIPTIONS: dict[str, str] = {
@@ -187,22 +200,53 @@ def check_multi_class(universe_row: Optional[dict]) -> IntegrityResult:
     return r
 
 
-def check_merger_history(recent_forms: Optional[list[str]]) -> IntegrityResult:
+def check_merger_history(
+    recent_forms: Optional[list[str]],
+    filing_dates: Optional[list] = None,
+    as_of=None,
+) -> IntegrityResult:
     """Pending-M&A heuristic from EDGAR filing history.
 
     `recent_forms` is the issuer's recent form list (submissions
-    `filings.recent.form`, optionally pre-filtered to a date window by the
-    caller). Presence of a merger form is a strong but not conclusive
-    signal: the deal may have closed, been terminated, or relate to a
-    subsidiary. Hence a flag, never an exclusion.
+    `filings.recent.form`). `filing_dates` is the parallel `filingDate`
+    array; when supplied, only filings within MERGER_LOOKBACK_DAYS of
+    `as_of` (default today) count. Without dates the check still runs, but
+    unbounded — a stale deal can keep firing, so callers should pass dates.
+
+    A hit is a strong but not conclusive signal: the deal may have closed
+    or been terminated. Hence a flag, never an exclusion.
     """
+    from datetime import date as _date, datetime as _dt, timedelta
+
     r = IntegrityResult()
     if not recent_forms:
         return r
-    hits = sorted({f for f in recent_forms if f and f.strip().upper() in
-                   {m.upper() for m in MERGER_FORMS}})
+
+    targets = {m.upper() for m in MERGER_FORMS}
+    cutoff = None
+    if filing_dates is not None and len(filing_dates) == len(recent_forms):
+        anchor = as_of or _date.today()
+        cutoff = anchor - timedelta(days=MERGER_LOOKBACK_DAYS)
+
+    hits = set()
+    for i, f in enumerate(recent_forms):
+        if not f or f.strip().upper() not in targets:
+            continue
+        if cutoff is not None:
+            raw = filing_dates[i]
+            try:
+                d = raw if isinstance(raw, _date) else _dt.strptime(str(raw), "%Y-%m-%d").date()
+            except (ValueError, TypeError):
+                # Unparseable date: keep the hit rather than silently drop a
+                # real signal on a formatting problem.
+                d = None
+            if d is not None and d < cutoff:
+                continue
+        hits.add(f.strip().upper())
+
     if hits:
-        r.add("pending_ma", f"merger-related forms in recent history: {', '.join(hits)}")
+        window = f" (last {MERGER_LOOKBACK_DAYS}d)" if cutoff is not None else ""
+        r.add("pending_ma", f"merger proxy filed{window}: {', '.join(sorted(hits))}")
     return r
 
 
@@ -212,6 +256,8 @@ def evaluate(
     universe_row: Optional[dict] = None,
     recent_forms: Optional[list[str]] = None,
     non_statement_forms: Optional[dict] = None,
+    recent_filing_dates: Optional[list] = None,
+    as_of=None,
 ) -> IntegrityResult:
     """Run every check for one name and merge the results.
 
@@ -229,7 +275,7 @@ def evaluate(
         check_metrics(metric_set),
         check_bundle(bundle),
         check_multi_class(universe_row),
-        check_merger_history(recent_forms),
+        check_merger_history(recent_forms, recent_filing_dates, as_of),
     ):
         for f in part.flags:
             if f not in out.flags:
@@ -256,10 +302,22 @@ def load_cached_recent_forms(cik: str, cache_dir="data/raw") -> Optional[list[st
     from pathlib import Path
 
     cik10 = str(cik).strip().lstrip("CIK").zfill(10)
-    d = Path(cache_dir) / "submissions"
-    if not d.is_dir():
-        return None
-    matches = sorted(d.glob(f"{cik10}__*.json"))
+    base = Path(cache_dir)
+    # EdgarCache writes to <cache_dir>/<kind>/, and the submissions client is
+    # itself configured with cache_dir="data/raw/submissions" — so real files
+    # land at data/raw/submissions/submissions/. Accept both that nested
+    # layout and the flat one, rather than assuming either.
+    candidates = [
+        base / "submissions" / "submissions",
+        base / "submissions",
+        base,
+    ]
+    matches: list[Path] = []
+    for d in candidates:
+        if d.is_dir():
+            matches = sorted(d.glob(f"{cik10}__*.json"))
+            if matches:
+                break
     if not matches:
         return None
     try:
@@ -269,3 +327,32 @@ def load_cached_recent_forms(cik: str, cache_dir="data/raw") -> Optional[list[st
         return None
     forms = ((payload or {}).get("filings", {}) or {}).get("recent", {}).get("form", [])
     return list(forms) if isinstance(forms, list) else None
+
+
+def load_cached_recent_filing_dates(cik: str, cache_dir="data/raw") -> Optional[list]:
+    """The `filingDate` array parallel to `load_cached_recent_forms`.
+
+    Returned separately (rather than zipped) so a length mismatch between
+    the two arrays stays visible to the caller — SEC payloads occasionally
+    ship mismatched parallel arrays, and `check_merger_history` falls back
+    to an unbounded check rather than mis-pairing dates to forms.
+    """
+    import json
+    from pathlib import Path
+
+    cik10 = str(cik).strip().lstrip("CIK").zfill(10)
+    base = Path(cache_dir)
+    for d in (base / "submissions" / "submissions", base / "submissions", base):
+        if not d.is_dir():
+            continue
+        matches = sorted(d.glob(f"{cik10}__*.json"))
+        if not matches:
+            continue
+        try:
+            with matches[-1].open(encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            return None
+        dates = ((payload or {}).get("filings", {}) or {}).get("recent", {}).get("filingDate", [])
+        return list(dates) if isinstance(dates, list) else None
+    return None
