@@ -12,7 +12,7 @@ python-dotenv==1.0.1
 # _extract_yfinance_close() and by tests/test_prices.py's fake downloader,
 # so it's pinned explicitly rather than left as a transitive resolve.
 yfinance==1.5.1
-pandas==2.3.3
+pandas==3.0.3
 
 # Top-10 numbers table (src/report/top10_summary.py, Phase 3 output,
 # methodology.md §3, revised 2026-07-20) -- writes the xlsx deliverable.
