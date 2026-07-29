@@ -2,6 +2,7 @@
 
 [![tests](https://github.com/eduardgci/Public-Filings-Screener/actions/workflows/tests.yml/badge.svg)](https://github.com/eduardgci/Public-Filings-Screener/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/eduardgci/Public-Filings-Screener/blob/master/run_in_colab.ipynb)
 
 A fully free, no-vendor-key pipeline that pulls thousands of U.S. equities
 straight from SEC filings, mechanically filters them on gross margin,
@@ -88,6 +89,17 @@ it — see `output/dq/<TICKER>.md` for the per-name data-quality report and
 **Never used a terminal before? This section assumes nothing.** Follow it
 top to bottom and you'll get a spreadsheet of results. If you're already
 comfortable with Python, skip to the [Command reference](#command-reference).
+
+### Zero-install option: run it in Google Colab
+
+Nothing to install. Click the badge —
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/eduardgci/Public-Filings-Screener/blob/master/run_in_colab.ipynb)
+— it opens a notebook that clones the repo, installs the pinned
+dependencies, sets your `EDGAR_USER_AGENT`, and runs all four stages from a
+single **Runtime → Run all**, then shows the ranked top-N table. Enter a
+real name and email in the form (SEC requires it on every request; no key,
+no account), and start with the `quick_smoke_test` mode to confirm the live
+pull works before attempting a `full_run`.
 
 ### What you'll need
 
