@@ -22,5 +22,5 @@ openpyxl==3.1.5
 # requirements.txt" is sufficient to run the test suite per DoD; split into
 # requirements-dev.txt later if the repo grows a packaging story)
 pytest==8.3.4
-responses==0.25.3
+responses==0.26.2
 freezegun==1.5.1
