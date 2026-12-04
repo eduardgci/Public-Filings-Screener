@@ -21,6 +21,6 @@ openpyxl==3.1.5
 # Test-only (kept in main requirements so "fresh clone + pip install -r
 # requirements.txt" is sufficient to run the test suite per DoD; split into
 # requirements-dev.txt later if the repo grows a packaging story)
-pytest==8.3.4
+pytest==9.1.1
 responses==0.25.3
 freezegun==1.5.1
